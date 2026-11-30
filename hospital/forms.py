@@ -31,6 +31,40 @@ class AdminLoginForm(forms.Form):
     )
 
 
+class PatientLoginForm(forms.Form):
+    """
+    Patient Login Form using Email, Password, and optional Remember Me session persistence
+    """
+    email = forms.EmailField(
+        label="Email Address",
+        widget=forms.EmailInput(attrs={
+            'class': 'form-control',
+            'placeholder': 'patient@example.com',
+            'id': 'patientEmailInput',
+            'autocomplete': 'email',
+            'required': True
+        })
+    )
+    password = forms.CharField(
+        label="Password",
+        widget=forms.PasswordInput(attrs={
+            'class': 'form-control',
+            'placeholder': '••••••••',
+            'id': 'patientPasswordInput',
+            'autocomplete': 'current-password',
+            'required': True
+        })
+    )
+    remember_me = forms.BooleanField(
+        required=False,
+        label="Keep me signed in",
+        widget=forms.CheckboxInput(attrs={
+            'class': 'form-check-input',
+            'id': 'rememberMeCheck'
+        })
+    )
+
+
 class DoctorCategoryForm(forms.ModelForm):
     """
     Day 3: Model Form for Doctor Category Add/Edit
@@ -252,7 +286,7 @@ class UserRegisterForm(forms.ModelForm):
     role = forms.ChoiceField(
         choices=CustomUser.ROLE_CHOICES,
         label="Account Role",
-        initial='Admin',
+        initial='Patient',
         widget=forms.Select(attrs={
             'class': 'form-select',
             'id': 'regRole',

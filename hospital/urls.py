@@ -10,6 +10,12 @@ urlpatterns = [
     path('login/', views.admin_login_view, name='login'),
     path('logout/', views.admin_logout_view, name='logout'),
     path('register/', views.user_register_view, name='register'),
+    path('register/success/', views.register_success_view, name='register_success'),
+
+    # Patient Portal Auth URLs
+    path('patient/login/', views.patient_login_view, name='patient_login'),
+    path('patient/dashboard/', views.patient_dashboard_view, name='patient_dashboard'),
+    path('patient/logout/', views.patient_logout_view, name='patient_logout'),
 
     # Day 3 Doctor Category CRUD URLs
     path('categories/', views.category_list_view, name='category_list'),

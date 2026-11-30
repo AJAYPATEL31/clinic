@@ -46,6 +46,7 @@ class CustomUser(AbstractUser):
     Custom User model for Clinic On with email as primary login field.
     """
     ROLE_CHOICES = (
+        ('Patient', 'Patient'),
         ('Admin', 'Administrator'),
         ('Doctor', 'Doctor'),
         ('Staff', 'Hospital Staff'),

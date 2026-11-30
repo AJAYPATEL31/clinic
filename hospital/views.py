@@ -7,9 +7,10 @@ from django.contrib import messages
 from django.db import IntegrityError, transaction
 from django.db.models import Q, Count
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 from .models import DoctorCategory, Department, LoginLog, CustomUser, DoctorRegister, UserRegistration, UserRegister
-from .forms import AdminLoginForm, DoctorCategoryForm, DepartmentForm, DoctorRegisterForm, UserRegisterForm
+from .forms import AdminLoginForm, PatientLoginForm, DoctorCategoryForm, DepartmentForm, DoctorRegisterForm, UserRegisterForm
 
 
 def admin_required(view_func):
@@ -53,6 +54,8 @@ def admin_login_view(request):
     Admin login page using Email & Password via Django's auth system (No signup).
     """
     if request.user.is_authenticated:
+        if getattr(request.user, 'role', '') == 'Patient':
+            return redirect('patient_dashboard')
         return redirect('dashboard')
 
     if request.method == 'POST':
@@ -468,6 +471,8 @@ def user_register_view(request):
     - Creates CustomUser account and saves registration data to UserRegister model.
     """
     if request.user.is_authenticated:
+        if getattr(request.user, 'role', '') == 'Patient':
+            return redirect('patient_dashboard')
         return redirect('dashboard')
 
     if request.method == 'POST':
@@ -507,8 +512,9 @@ def user_register_view(request):
                 form.add_error('email', "An account with this email address already exists.")
                 messages.error(request, "Registration failed. This email address is already registered.")
             else:
+                request.session['registered_profile_id'] = registration.pk
                 messages.success(request, f"Registration successful for {full_name}! You can now sign in with your credentials.")
-                return redirect('login')
+                return redirect('register_success')
         else:
             messages.error(request, "Registration failed. Please check the highlighted fields below.")
     else:
@@ -518,5 +524,128 @@ def user_register_view(request):
         'form': form,
         'title': 'User Registration - Clinic On',
     })
+
+
+def register_success_view(request):
+    """
+    Task 1: Display registration success confirmation page with login link.
+    """
+    reg_id = request.session.get('registered_profile_id')
+    registration = None
+    if reg_id:
+        registration = UserRegister.objects.filter(pk=reg_id).first()
+
+    return render(request, 'hospital/register_success.html', {
+        'registration': registration,
+        'title': 'Registration Successful - Clinic On',
+    })
+
+
+# ==========================================
+# Task 2 & 3: Patient Login & Session Auth Views
+# ==========================================
+
+def patient_login_view(request):
+    """
+    Patient login view using Django authentication and session management.
+    """
+    if request.user.is_authenticated and request.session.get('is_patient_logged_in'):
+        return redirect('patient_dashboard')
+
+    if request.method == 'POST':
+        form = PatientLoginForm(request.POST)
+        if form.is_valid():
+            email = form.cleaned_data.get('email', '').strip().lower()
+            password = form.cleaned_data.get('password')
+            remember_me = form.cleaned_data.get('remember_me', False)
+
+            user = authenticate(request, username=email, password=password)
+
+            if user is not None:
+                if not user.is_active:
+                    messages.error(request, "Your patient account is inactive. Please contact clinic support.")
+                elif user.role != 'Patient':
+                    messages.error(request, "This portal is for patients only. Please use the Admin / Staff login page.")
+                else:
+                    login(request, user)
+
+                    # Configure session lifetime based on Remember Me choice
+                    request.session.set_expiry(1209600 if remember_me else 0)
+
+                    # Store patient session metadata
+                    patient_profile = UserRegister.objects.filter(user=user).first()
+                    display_name = (
+                        patient_profile.full_name
+                        if patient_profile
+                        else (f"{user.first_name} {user.last_name}".strip() or user.email)
+                    )
+                    request.session['is_patient_logged_in'] = True
+                    request.session['patient_id'] = user.id
+                    request.session['patient_email'] = user.email
+                    request.session['patient_name'] = display_name
+                    request.session['patient_role'] = user.role
+                    request.session['patient_login_at'] = timezone.localtime(timezone.now()).strftime('%d %b %Y, %I:%M %p')
+
+                    LoginLog.objects.create(
+                        user=user,
+                        login_time=timezone.now(),
+                        ip_address=get_client_ip(request),
+                        user_agent=request.META.get('HTTP_USER_AGENT', '')[:250],
+                        status='Patient Success'
+                    )
+
+                    messages.success(request, f"Welcome back, {display_name}! You are now signed in.")
+                    next_url = request.GET.get('next') or request.POST.get('next')
+                    if next_url and url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}):
+                        return redirect(next_url)
+                    return redirect('patient_dashboard')
+            else:
+                messages.error(request, "Invalid email address or password. Please try again.")
+    else:
+        form = PatientLoginForm()
+
+    return render(request, 'hospital/patient_login.html', {
+        'form': form,
+        'title': 'Patient Login - Clinic On',
+    })
+
+
+def patient_dashboard_view(request):
+    """
+    Session-protected Patient Portal dashboard view.
+    """
+    if not request.user.is_authenticated or not request.session.get('is_patient_logged_in') or getattr(request.user, 'role', '') != 'Patient':
+        messages.info(request, "Please sign in to access your Patient Portal.")
+        return redirect(f"{reverse('patient_login')}?next={request.path}")
+
+    patient_profile = UserRegister.objects.filter(user=request.user).first()
+    recent_logins = LoginLog.objects.filter(user=request.user).order_by('-login_time')[:5]
+    active_doctors_count = DoctorRegister.objects.filter(is_active=True).count()
+    active_departments = Department.objects.filter(is_active=True)[:6]
+
+    return render(request, 'hospital/patient_dashboard.html', {
+        'patient_profile': patient_profile,
+        'recent_logins': recent_logins,
+        'active_doctors_count': active_doctors_count,
+        'active_departments': active_departments,
+        'session_data': {
+            'patient_id': request.session.get('patient_id'),
+            'patient_name': request.session.get('patient_name'),
+            'patient_email': request.session.get('patient_email'),
+            'patient_login_at': request.session.get('patient_login_at'),
+        },
+        'title': 'Patient Portal - Clinic On',
+    })
+
+
+def patient_logout_view(request):
+    """
+    Clear patient session and log out user.
+    """
+    for key in ('is_patient_logged_in', 'patient_id', 'patient_email', 'patient_name', 'patient_role', 'patient_login_at'):
+        request.session.pop(key, None)
+    logout(request)
+    messages.info(request, "You have been signed out from the Patient Portal.")
+    return redirect('patient_login')
 
 

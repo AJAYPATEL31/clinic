@@ -491,9 +491,12 @@ class ClinicOnProjectTests(TestCase):
         }, follow=True)
 
         self.assertEqual(post_resp.status_code, 200)
-        # Should redirect to login page with success message
-        self.assertTemplateUsed(post_resp, 'hospital/login.html')
-        self.assertIn('Registration successful', post_resp.content.decode('utf-8'))
+        # Should redirect to registration success page with login link
+        self.assertTemplateUsed(post_resp, 'hospital/register_success.html')
+        success_content = post_resp.content.decode('utf-8')
+        self.assertIn('Registration Successful!', success_content)
+        self.assertIn(reverse('login'), success_content)
+        self.assertIn(reverse('patient_login'), success_content)
 
         # Verify CustomUser and UserRegister record in database
         new_user = CustomUser.objects.filter(email='dr.alok@clinicon.com').first()
@@ -600,6 +603,123 @@ class ClinicOnProjectTests(TestCase):
         self.assertEqual(UserRegister.objects.count(), 1)
         self.assertEqual(str(reg), 'Priya Patel (priya.patel@clinicon.com) - Doctor')
         self.assertTrue(reg.is_active)
+
+    # ----------------------------------------------------
+    # Today's Tasks Tests:
+    # 1. Registration Success Page & Login Link
+    # 2. Patient HTML Login Page
+    # 3. Session-Based Login Logic in Django Views
+    # ----------------------------------------------------
+
+    def test_registration_success_page_for_patient_and_login_link(self):
+        """Task 1: Registration success page displays patient details and patient login link"""
+        resp = self.client.post(reverse('register'), {
+            'full_name': 'Aarav Mehta',
+            'email': 'aarav.mehta@example.com',
+            'contact_number': '+91 98765 11223',
+            'department_name': 'General Medicine',
+            'role': 'Patient',
+            'password': 'PatientPass@123',
+            'confirm_password': 'PatientPass@123',
+        }, follow=True)
+
+        self.assertEqual(resp.status_code, 200)
+        self.assertTemplateUsed(resp, 'hospital/register_success.html')
+        content = resp.content.decode('utf-8')
+        self.assertIn('Registration Successful!', content)
+        self.assertIn('Aarav Mehta', content)
+        self.assertIn('aarav.mehta@example.com', content)
+        self.assertIn('Proceed to Patient Login', content)
+        self.assertIn(reverse('patient_login'), content)
+
+        # Direct GET on success page still renders cleanly with login links
+        direct_resp = self.client.get(reverse('register_success'))
+        self.assertEqual(direct_resp.status_code, 200)
+        self.assertIn(reverse('patient_login'), direct_resp.content.decode('utf-8'))
+
+    def test_patient_login_page_renders_html(self):
+        """Task 2: Dedicated HTML login page for patients"""
+        resp = self.client.get(reverse('patient_login'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertTemplateUsed(resp, 'hospital/patient_login.html')
+        content = resp.content.decode('utf-8')
+        self.assertIn('Patient Sign In', content)
+        self.assertIn('name="email"', content)
+        self.assertIn('name="password"', content)
+        self.assertIn('name="remember_me"', content)
+        self.assertIn(reverse('register'), content)
+        self.assertIn(reverse('login'), content)
+
+    def test_patient_session_login_dashboard_and_logout(self):
+        """Task 3: Session-based patient login, dashboard protection, remember me, and logout"""
+        patient_email = 'patient.riya@example.com'
+        patient_password = 'RiyaStrong@123'
+        patient_user = CustomUser.objects.create_user(
+            email=patient_email,
+            password=patient_password,
+            first_name='Riya',
+            last_name='Sharma',
+            phone='+91 98111 44556',
+            role='Patient',
+            is_active=True
+        )
+        UserRegister.objects.create(
+            user=patient_user,
+            full_name='Riya Sharma',
+            email=patient_email,
+            contact_number='+91 98111 44556',
+            role='Patient',
+            department_name='Cardiology'
+        )
+
+        # 1. Unauthenticated access to patient_dashboard redirects to patient_login
+        anon_dash = self.client.get(reverse('patient_dashboard'))
+        self.assertEqual(anon_dash.status_code, 302)
+        self.assertIn(reverse('patient_login'), anon_dash.url)
+
+        # 2. Wrong password fails and does not set session
+        bad_login = self.client.post(reverse('patient_login'), {
+            'email': patient_email,
+            'password': 'WrongPassword@1',
+        })
+        self.assertEqual(bad_login.status_code, 200)
+        self.assertFalse(bad_login.wsgi_request.user.is_authenticated)
+        self.assertFalse(self.client.session.get('is_patient_logged_in', False))
+
+        # 3. Admin user is blocked from patient portal login
+        admin_attempt = self.client.post(reverse('patient_login'), {
+            'email': self.admin_email,
+            'password': self.admin_password,
+        })
+        self.assertEqual(admin_attempt.status_code, 200)
+        self.assertIn('for patients only', admin_attempt.content.decode('utf-8'))
+        self.assertFalse(admin_attempt.wsgi_request.user.is_authenticated)
+
+        # 4. Valid patient login sets Django auth + session metadata and redirects to patient_dashboard
+        login_resp = self.client.post(reverse('patient_login'), {
+            'email': patient_email.upper(),
+            'password': patient_password,
+            'remember_me': 'on',
+        }, follow=True)
+        self.assertEqual(login_resp.status_code, 200)
+        self.assertTemplateUsed(login_resp, 'hospital/patient_dashboard.html')
+        self.assertTrue(login_resp.context['user'].is_authenticated)
+        self.assertTrue(self.client.session.get('is_patient_logged_in'))
+        self.assertEqual(self.client.session.get('patient_id'), patient_user.id)
+        self.assertEqual(self.client.session.get('patient_email'), patient_email)
+        self.assertEqual(self.client.session.get('patient_name'), 'Riya Sharma')
+        self.assertEqual(self.client.session.get('patient_role'), 'Patient')
+        self.assertEqual(self.client.session.get_expiry_age(), 1209600)
+        self.assertEqual(LoginLog.objects.filter(user=patient_user, status='Patient Success').count(), 1)
+        self.assertIn('Riya Sharma', login_resp.content.decode('utf-8'))
+
+        # 5. Logout clears patient session keys and logs user out
+        logout_resp = self.client.get(reverse('patient_logout'), follow=True)
+        self.assertEqual(logout_resp.status_code, 200)
+        self.assertTemplateUsed(logout_resp, 'hospital/patient_login.html')
+        self.assertFalse(logout_resp.context['user'].is_authenticated)
+        self.assertIsNone(self.client.session.get('is_patient_logged_in'))
+        self.assertIsNone(self.client.session.get('patient_id'))
 
 
 

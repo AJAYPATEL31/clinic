@@ -266,7 +266,10 @@
         </form>
 
         <div class="footer-note">
-            Already registered? <a href="{% url 'login' %}" class="text-decoration-none fw-semibold text-primary">Sign in here</a>
+            Already registered?
+            <a href="{% url 'patient_login' %}" class="text-decoration-none fw-semibold text-primary">Patient Login</a>
+            &bull;
+            <a href="{% url 'login' %}" class="text-decoration-none fw-semibold text-secondary">Admin Login</a>
         </div>
     </div>
 
