@@ -40,9 +40,12 @@
             <span class="badge bg-primary-subtle text-primary border small">
                 <i class="fa-solid fa-shield-check me-1"></i> Session Authenticated
             </span>
-            <a href="{% url 'patient_logout' %}" class="btn btn-outline-danger btn-sm">
-                <i class="fa-solid fa-right-from-bracket me-1"></i> Logout
-            </a>
+            <form method="post" action="{% url 'patient_logout' %}" class="d-inline m-0">
+                {% csrf_token %}
+                <button type="submit" id="patientLogoutBtn" class="btn btn-outline-danger btn-sm">
+                    <i class="fa-solid fa-right-from-bracket me-1"></i> Logout
+                </button>
+            </form>
         </div>
     </header>
 

@@ -637,6 +637,30 @@ class ClinicOnProjectTests(TestCase):
         self.assertEqual(direct_resp.status_code, 200)
         self.assertIn(reverse('patient_login'), direct_resp.content.decode('utf-8'))
 
+    def test_patient_registration_with_same_email_prefix_and_blank_department(self):
+        """Patient registration succeeds even if another user shares email local-part or department is blank"""
+        CustomUser.objects.create_user(
+            email='clinicon@gmail.com',
+            password='ExistingUser@123',
+            username='clinicon',
+            role='Admin'
+        )
+        resp = self.client.post(reverse('register'), {
+            'full_name': 'Kiran Joshi',
+            'email': 'clinicon@yahoo.com',
+            'contact_number': '+91 98765 44332',
+            'department_name': '',
+            'role': 'Patient',
+            'password': 'KiranStrong@123',
+            'confirm_password': 'KiranStrong@123',
+        }, follow=True)
+        self.assertEqual(resp.status_code, 200)
+        self.assertTemplateUsed(resp, 'hospital/register_success.html')
+        created_reg = UserRegister.objects.filter(email='clinicon@yahoo.com').first()
+        self.assertIsNotNone(created_reg)
+        self.assertEqual(created_reg.role, 'Patient')
+        self.assertEqual(created_reg.department_name, 'General Outpatient')
+
     def test_patient_login_page_renders_html(self):
         """Task 2: Dedicated HTML login page for patients"""
         resp = self.client.get(reverse('patient_login'))
@@ -677,14 +701,25 @@ class ClinicOnProjectTests(TestCase):
         self.assertEqual(anon_dash.status_code, 302)
         self.assertIn(reverse('patient_login'), anon_dash.url)
 
-        # 2. Wrong password fails and does not set session
+        # 2. Wrong password and unknown email display error on patient login page
         bad_login = self.client.post(reverse('patient_login'), {
             'email': patient_email,
             'password': 'WrongPassword@1',
         })
         self.assertEqual(bad_login.status_code, 200)
+        self.assertTemplateUsed(bad_login, 'hospital/patient_login.html')
+        self.assertIn('Invalid email address or password', bad_login.content.decode('utf-8'))
         self.assertFalse(bad_login.wsgi_request.user.is_authenticated)
         self.assertFalse(self.client.session.get('is_patient_logged_in', False))
+        self.assertEqual(LoginLog.objects.filter(user=patient_user, status='Patient Failed').count(), 1)
+
+        unknown_login = self.client.post(reverse('patient_login'), {
+            'email': 'nobody@example.com',
+            'password': 'SomePassword@1',
+        })
+        self.assertEqual(unknown_login.status_code, 200)
+        self.assertIn('Invalid email address or password', unknown_login.content.decode('utf-8'))
+        self.assertFalse(unknown_login.wsgi_request.user.is_authenticated)
 
         # 3. Admin user is blocked from patient portal login
         admin_attempt = self.client.post(reverse('patient_login'), {
@@ -695,15 +730,18 @@ class ClinicOnProjectTests(TestCase):
         self.assertIn('for patients only', admin_attempt.content.decode('utf-8'))
         self.assertFalse(admin_attempt.wsgi_request.user.is_authenticated)
 
-        # 4. Valid patient login sets Django auth + session metadata and redirects to patient_dashboard
+        # 4. Valid patient login redirects directly to patient_dashboard and populates session
         login_resp = self.client.post(reverse('patient_login'), {
             'email': patient_email.upper(),
             'password': patient_password,
             'remember_me': 'on',
-        }, follow=True)
-        self.assertEqual(login_resp.status_code, 200)
-        self.assertTemplateUsed(login_resp, 'hospital/patient_dashboard.html')
-        self.assertTrue(login_resp.context['user'].is_authenticated)
+        })
+        self.assertRedirects(login_resp, reverse('patient_dashboard'))
+
+        dash_resp = self.client.get(reverse('patient_dashboard'))
+        self.assertEqual(dash_resp.status_code, 200)
+        self.assertTemplateUsed(dash_resp, 'hospital/patient_dashboard.html')
+        self.assertTrue(dash_resp.context['user'].is_authenticated)
         self.assertTrue(self.client.session.get('is_patient_logged_in'))
         self.assertEqual(self.client.session.get('patient_id'), patient_user.id)
         self.assertEqual(self.client.session.get('patient_email'), patient_email)
@@ -711,11 +749,13 @@ class ClinicOnProjectTests(TestCase):
         self.assertEqual(self.client.session.get('patient_role'), 'Patient')
         self.assertEqual(self.client.session.get_expiry_age(), 1209600)
         self.assertEqual(LoginLog.objects.filter(user=patient_user, status='Patient Success').count(), 1)
-        self.assertIn('Riya Sharma', login_resp.content.decode('utf-8'))
+        dash_html = dash_resp.content.decode('utf-8')
+        self.assertIn('Riya Sharma', dash_html)
+        self.assertIn('id="patientLogoutBtn"', dash_html)
 
-        # 5. Logout clears patient session keys and logs user out
-        logout_resp = self.client.get(reverse('patient_logout'), follow=True)
-        self.assertEqual(logout_resp.status_code, 200)
+        # 5. Logout button POST clears patient session keys and redirects to patient_login
+        logout_resp = self.client.post(reverse('patient_logout'), follow=True)
+        self.assertRedirects(logout_resp, reverse('patient_login'))
         self.assertTemplateUsed(logout_resp, 'hospital/patient_login.html')
         self.assertFalse(logout_resp.context['user'].is_authenticated)
         self.assertIsNone(self.client.session.get('is_patient_logged_in'))

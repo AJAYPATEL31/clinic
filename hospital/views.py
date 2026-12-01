@@ -548,8 +548,11 @@ def register_success_view(request):
 def patient_login_view(request):
     """
     Patient login view using Django authentication and session management.
+    Displays clear error on incorrect credentials and redirects to patient dashboard post-login.
     """
-    if request.user.is_authenticated and request.session.get('is_patient_logged_in'):
+    if request.user.is_authenticated and (
+        request.session.get('is_patient_logged_in') or getattr(request.user, 'role', '') == 'Patient'
+    ):
         return redirect('patient_dashboard')
 
     if request.method == 'POST':
@@ -563,9 +566,13 @@ def patient_login_view(request):
 
             if user is not None:
                 if not user.is_active:
-                    messages.error(request, "Your patient account is inactive. Please contact clinic support.")
+                    inactive_msg = "Your patient account is inactive. Please contact clinic support."
+                    form.add_error(None, inactive_msg)
+                    messages.error(request, inactive_msg)
                 elif user.role != 'Patient':
-                    messages.error(request, "This portal is for patients only. Please use the Admin / Staff login page.")
+                    role_msg = "This portal is for patients only. Please use the Admin / Staff login page."
+                    form.add_error(None, role_msg)
+                    messages.error(request, role_msg)
                 else:
                     login(request, user)
 
@@ -600,7 +607,20 @@ def patient_login_view(request):
                         return redirect(next_url)
                     return redirect('patient_dashboard')
             else:
-                messages.error(request, "Invalid email address or password. Please try again.")
+                existing_user = CustomUser.objects.filter(email__iexact=email).first()
+                if existing_user:
+                    LoginLog.objects.create(
+                        user=existing_user,
+                        login_time=timezone.now(),
+                        ip_address=get_client_ip(request),
+                        user_agent=request.META.get('HTTP_USER_AGENT', '')[:250],
+                        status='Patient Failed'
+                    )
+                err_msg = "Invalid email address or password. Please check your credentials and try again."
+                form.add_error(None, err_msg)
+                messages.error(request, err_msg)
+        else:
+            messages.error(request, "Please enter a valid email address and password.")
     else:
         form = PatientLoginForm()
 

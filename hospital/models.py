@@ -18,7 +18,7 @@ class CustomUserManager(BaseUserManager):
             raise ValueError('The Email field must be provided')
         email = self.normalize_email(email)
         extra_fields.setdefault('is_active', True)
-        username = extra_fields.get('username') or email.split('@')[0]
+        username = extra_fields.get('username') or email
         extra_fields['username'] = username
         user = self.model(email=email, **extra_fields)
         if password:
