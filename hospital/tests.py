@@ -1,7 +1,10 @@
+import io
+from contextlib import redirect_stdout
+from django.core import mail
 from django.test import TestCase, Client
 from django.urls import reverse
 from django.core.files.uploadedfile import SimpleUploadedFile
-from hospital.models import CustomUser, UserRegistration, UserRegister, LoginLog, Department, DoctorCategory, DoctorRegister
+from hospital.models import CustomUser, UserRegistration, UserRegister, LoginLog, Department, DoctorCategory, DoctorRegister, PasswordResetOTP
 
 
 class ClinicOnProjectTests(TestCase):
@@ -760,6 +763,85 @@ class ClinicOnProjectTests(TestCase):
         self.assertFalse(logout_resp.context['user'].is_authenticated)
         self.assertIsNone(self.client.session.get('is_patient_logged_in'))
         self.assertIsNone(self.client.session.get('patient_id'))
+
+    # ----------------------------------------------------
+    # Today's Tasks Tests:
+    # 1. Forgot Password HTML Form for Email Input
+    # 2. Generate 6-Digit OTP & Store Temporarily (Session + DB)
+    # 3. Simulate Email by Printing OTP to Console
+    # ----------------------------------------------------
+
+    def test_forgot_password_page_and_otp_generation_console_simulation(self):
+        """Forgot password form renders, generates 6-digit OTP in DB & session, and prints to console"""
+        patient_email = 'forgot.patient@example.com'
+        patient_user = CustomUser.objects.create_user(
+            email=patient_email,
+            password='PatientStrong@123',
+            first_name='Meera',
+            role='Patient',
+            is_active=True
+        )
+
+        # 1. GET forgot password HTML form
+        get_resp = self.client.get(reverse('forgot_password'))
+        self.assertEqual(get_resp.status_code, 200)
+        self.assertTemplateUsed(get_resp, 'hospital/forgot_password.html')
+        get_html = get_resp.content.decode('utf-8')
+        self.assertIn('Forgot Password', get_html)
+        self.assertIn('name="email"', get_html)
+        self.assertIn('id="forgotPasswordForm"', get_html)
+
+        # 2. Unregistered email fails validation and generates no OTP
+        invalid_resp = self.client.post(reverse('forgot_password'), {
+            'email': 'unknown@example.com',
+        })
+        self.assertEqual(invalid_resp.status_code, 200)
+        self.assertFormError(
+            invalid_resp.context['form'],
+            'email',
+            'No active account found with this email address.'
+        )
+        self.assertEqual(PasswordResetOTP.objects.count(), 0)
+
+        # 3. Valid email generates 6-digit OTP, stores in DB + session, and prints to console
+        console_buf = io.StringIO()
+        with redirect_stdout(console_buf):
+            post_resp = self.client.post(reverse('forgot_password'), {
+                'email': patient_email.upper(),
+            })
+
+        self.assertEqual(post_resp.status_code, 200)
+        self.assertTemplateUsed(post_resp, 'hospital/forgot_password.html')
+        self.assertIn('6-Digit OTP Generated', post_resp.content.decode('utf-8'))
+
+        # Verify DB temporary OTP storage
+        otp_record = PasswordResetOTP.objects.filter(user=patient_user, is_used=False).first()
+        self.assertIsNotNone(otp_record)
+        self.assertEqual(otp_record.email, patient_email)
+        self.assertEqual(len(otp_record.otp), 6)
+        self.assertTrue(otp_record.otp.isdigit())
+        self.assertFalse(otp_record.is_expired())
+
+        # Verify session temporary OTP storage
+        self.assertEqual(self.client.session.get('password_reset_email'), patient_email)
+        self.assertEqual(self.client.session.get('password_reset_otp'), otp_record.otp)
+        self.assertIsNotNone(self.client.session.get('password_reset_expires_at'))
+
+        # Verify console print + email simulation
+        console_output = console_buf.getvalue()
+        self.assertIn('EMAIL SIMULATION: PASSWORD RESET OTP', console_output)
+        self.assertIn(patient_email, console_output)
+        self.assertIn(otp_record.otp, console_output)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn(otp_record.otp, mail.outbox[0].body)
+
+        # 4. Requesting another OTP invalidates the previous unused OTP
+        second_buf = io.StringIO()
+        with redirect_stdout(second_buf):
+            self.client.post(reverse('forgot_password'), {'email': patient_email})
+        otp_record.refresh_from_db()
+        self.assertTrue(otp_record.is_used)
+        self.assertEqual(PasswordResetOTP.objects.filter(user=patient_user, is_used=False).count(), 1)
 
 
 

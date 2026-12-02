@@ -157,6 +157,14 @@
         <form method="POST" id="userRegisterForm" action="{% url 'register' %}" novalidate>
             {% csrf_token %}
 
+            {% if form.non_field_errors %}
+                <div class="alert alert-danger py-2 px-3 small mb-3" role="alert">
+                    {% for error in form.non_field_errors %}
+                        <div>{{ error }}</div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
             <!-- Full Name -->
             <div class="mb-3">
                 <label for="regFullName" class="form-label">
@@ -206,7 +214,7 @@
                 </div>
                 <div class="col-md-6">
                     <label for="regDepartment" class="form-label">
-                        Department / Unit <span class="text-danger">*</span>
+                        Department / Unit <span class="text-muted fw-normal">(Optional for Patients)</span>
                     </label>
                     {{ form.department_name }}
                     <div class="invalid-feedback" id="deptError">Department name is required.</div>
@@ -221,17 +229,17 @@
                 <label for="regPassword" class="form-label">
                     Password <span class="text-danger">*</span>
                 </label>
-                <div class="input-group">
+                <div class="input-group has-validation">
                     {{ form.password }}
                     <button class="btn btn-toggle-pw" type="button" id="toggleRegPwBtn" title="Show or hide password">
                         <i class="fa-regular fa-eye" id="toggleRegPwIcon"></i>
                     </button>
+                    <div class="invalid-feedback" id="pwError">
+                        Password must be 8+ characters and include uppercase, lowercase, a number, and a special character.
+                    </div>
                 </div>
                 <div class="form-text text-muted" style="font-size: 0.75rem;">
                     Use at least 8 characters with uppercase, lowercase, number, and special character.
-                </div>
-                <div class="invalid-feedback" id="pwError">
-                    Password must be 8+ characters and include uppercase, lowercase, a number, and a special character.
                 </div>
                 {% if form.password.errors %}
                     {% for error in form.password.errors %}
@@ -245,13 +253,13 @@
                 <label for="regConfirmPassword" class="form-label">
                     Confirm Password <span class="text-danger">*</span>
                 </label>
-                <div class="input-group">
+                <div class="input-group has-validation">
                     {{ form.confirm_password }}
                     <button class="btn btn-toggle-pw" type="button" id="toggleConfirmPwBtn" title="Show or hide password">
                         <i class="fa-regular fa-eye" id="toggleConfirmPwIcon"></i>
                     </button>
+                    <div class="invalid-feedback" id="confirmPwError">Passwords must match.</div>
                 </div>
-                <div class="invalid-feedback" id="confirmPwError">Passwords must match.</div>
                 {% if form.confirm_password.errors %}
                     <div class="text-danger small mt-1" style="font-size: 0.78rem;">{{ form.confirm_password.errors.0 }}</div>
                 {% endif %}
@@ -322,7 +330,20 @@
         const nameInput = document.getElementById('regFullName');
         const emailInput = document.getElementById('regEmail');
         const phoneInput = document.getElementById('regContact');
+        const roleSelect = document.getElementById('regRole');
+        const deptInput = document.getElementById('regDepartment');
         const alertBox = document.getElementById('regClientAlert');
+
+        if (roleSelect && deptInput) {
+            roleSelect.addEventListener('change', function () {
+                const val = deptInput.value.trim();
+                if (this.value === 'Patient' && (!val || val === 'Administration')) {
+                    deptInput.value = 'General Outpatient';
+                } else if (this.value !== 'Patient' && (!val || val === 'General Outpatient')) {
+                    deptInput.value = 'Administration';
+                }
+            });
+        }
 
         function setFieldState(input, isValid) {
             if (!input) return isValid;

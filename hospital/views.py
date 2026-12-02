@@ -1,16 +1,21 @@
+from datetime import timedelta
 from functools import wraps
+import secrets
+from django.conf import settings
+from django.core.mail import send_mail
 from django.shortcuts import render, redirect, get_object_or_404
 from django.urls import reverse
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
+from django.views.decorators.cache import never_cache
 from django.contrib import messages
 from django.db import IntegrityError, transaction
 from django.db.models import Q, Count
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
-from .models import DoctorCategory, Department, LoginLog, CustomUser, DoctorRegister, UserRegistration, UserRegister
-from .forms import AdminLoginForm, PatientLoginForm, DoctorCategoryForm, DepartmentForm, DoctorRegisterForm, UserRegisterForm
+from .models import DoctorCategory, Department, LoginLog, CustomUser, DoctorRegister, UserRegistration, UserRegister, PasswordResetOTP
+from .forms import AdminLoginForm, PatientLoginForm, ForgotPasswordForm, DoctorCategoryForm, DepartmentForm, DoctorRegisterForm, UserRegisterForm
 
 
 def admin_required(view_func):
@@ -667,5 +672,86 @@ def patient_logout_view(request):
     logout(request)
     messages.info(request, "You have been signed out from the Patient Portal.")
     return redirect('patient_login')
+
+
+# ==========================================
+# Forgot Password & 6-Digit OTP Simulation
+# ==========================================
+
+@never_cache
+def forgot_password_view(request):
+    """
+    Forgot Password view:
+    1. Renders email input form.
+    2. Generates a temporary 6-digit OTP and stores it in DB (PasswordResetOTP) & session.
+    3. Simulates email delivery by printing the OTP to the console.
+    """
+    otp_sent = False
+    target_email = None
+
+    if request.method == 'POST':
+        form = ForgotPasswordForm(request.POST)
+        if form.is_valid():
+            email = form.cleaned_data['email']
+            user = CustomUser.objects.filter(email__iexact=email, is_active=True).first()
+            otp = str(secrets.randbelow(900000) + 100000)
+            expires_at = timezone.now() + timedelta(minutes=10)
+
+            # Invalidate previous unused OTPs and store new temporary OTP in DB
+            PasswordResetOTP.objects.filter(email__iexact=email, is_used=False).update(is_used=True)
+            PasswordResetOTP.objects.create(
+                user=user,
+                email=user.email,
+                otp=otp,
+                expires_at=expires_at,
+                is_used=False
+            )
+
+            # Store temporary OTP in session as well
+            request.session['password_reset_email'] = user.email
+            request.session['password_reset_otp'] = otp
+            request.session['password_reset_expires_at'] = expires_at.isoformat()
+
+            # Simulate sending email by printing OTP to console
+            subject = "Clinic On - Password Reset OTP"
+            email_body = (
+                f"Hello {user.first_name or user.email},\n\n"
+                f"Your 6-digit Password Reset OTP is: {otp}\n"
+                f"This OTP is valid for 10 minutes.\n\n"
+                f"Regards,\nClinic On Support"
+            )
+            print("\n" + "=" * 54)
+            print("EMAIL SIMULATION: PASSWORD RESET OTP")
+            print(f"To      : {user.email}")
+            print(f"Subject : {subject}")
+            print(f"OTP     : {otp}")
+            print("Expires : 10 minutes")
+            print("=" * 54 + "\n")
+
+            send_mail(
+                subject=subject,
+                message=email_body,
+                from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', 'noreply@clinicon.com'),
+                recipient_list=[user.email],
+                fail_silently=False,
+            )
+
+            otp_sent = True
+            target_email = user.email
+            messages.success(
+                request,
+                f"A 6-digit OTP has been generated for {user.email} and sent to the console (valid for 10 minutes)."
+            )
+        else:
+            messages.error(request, "Please check the email address and try again.")
+    else:
+        form = ForgotPasswordForm()
+
+    return render(request, 'hospital/forgot_password.html', {
+        'form': form,
+        'otp_sent': otp_sent,
+        'target_email': target_email,
+        'title': 'Forgot Password - Clinic On',
+    })
 
 

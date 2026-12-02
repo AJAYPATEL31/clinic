@@ -65,6 +65,28 @@ class PatientLoginForm(forms.Form):
     )
 
 
+class ForgotPasswordForm(forms.Form):
+    """
+    Form for Forgot Password email input and registered account verification.
+    """
+    email = forms.EmailField(
+        label="Registered Email Address",
+        widget=forms.EmailInput(attrs={
+            'class': 'form-control',
+            'placeholder': 'Enter your registered email address',
+            'id': 'forgotEmailInput',
+            'autocomplete': 'email',
+            'required': True
+        })
+    )
+
+    def clean_email(self):
+        email = self.cleaned_data.get('email', '').strip().lower()
+        if not CustomUser.objects.filter(email__iexact=email, is_active=True).exists():
+            raise forms.ValidationError("No active account found with this email address.")
+        return email
+
+
 class DoctorCategoryForm(forms.ModelForm):
     """
     Day 3: Model Form for Doctor Category Add/Edit
@@ -295,13 +317,13 @@ class UserRegisterForm(forms.ModelForm):
     )
     department_name = forms.CharField(
         max_length=100,
+        required=False,
         label="Department / Unit",
-        initial='Administration',
+        initial='General Outpatient',
         widget=forms.TextInput(attrs={
             'class': 'form-control',
-            'placeholder': 'e.g. Administration, Cardiology, Emergency',
+            'placeholder': 'e.g. General Outpatient, Administration, Cardiology',
             'id': 'regDepartment',
-            'required': True
         })
     )
     password = forms.CharField(
@@ -340,6 +362,13 @@ class UserRegisterForm(forms.ModelForm):
             raise forms.ValidationError("Please provide a valid contact number (at least 8 digits).")
         return contact
 
+    def clean_department_name(self):
+        dept = (self.cleaned_data.get('department_name') or '').strip()
+        role = self.cleaned_data.get('role') or 'Patient'
+        if not dept:
+            return 'General Outpatient' if role == 'Patient' else 'Administration'
+        return dept
+
     def clean_email(self):
         email = self.cleaned_data.get('email', '').strip().lower()
         if not email:
@@ -373,8 +402,8 @@ class UserRegisterForm(forms.ModelForm):
             errors.append("Password must contain at least one special character (e.g. @, #, $, !).")
 
         # Run Django's configured AUTH_PASSWORD_VALIDATORS (common/numeric/similarity)
-        email = self.cleaned_data.get('email', '')
-        full_name = self.cleaned_data.get('full_name', '')
+        email = self.cleaned_data.get('email') or ''
+        full_name = self.cleaned_data.get('full_name') or ''
         temp_user = CustomUser(email=email, first_name=full_name)
         try:
             validate_password(password, user=temp_user)

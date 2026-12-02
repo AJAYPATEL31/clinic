@@ -1,6 +1,6 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
-from .models import CustomUser, UserRegistration, UserRegister, LoginLog, Department, DoctorCategory, DoctorRegister
+from .models import CustomUser, UserRegistration, UserRegister, LoginLog, Department, DoctorCategory, DoctorRegister, PasswordResetOTP
 
 
 @admin.register(CustomUser)
@@ -64,5 +64,13 @@ class DoctorRegisterAdmin(admin.ModelAdmin):
     list_display = ('full_name', 'email', 'phone', 'department', 'category', 'qualification', 'photo', 'is_active')
     list_filter = ('department', 'category', 'is_active')
     search_fields = ('full_name', 'email', 'phone', 'qualification')
+
+
+@admin.register(PasswordResetOTP)
+class PasswordResetOTPAdmin(admin.ModelAdmin):
+    list_display = ('email', 'otp', 'created_at', 'expires_at', 'is_used')
+    list_filter = ('is_used', 'created_at')
+    search_fields = ('email', 'otp')
+    readonly_fields = ('user', 'email', 'otp', 'created_at', 'expires_at')
 
 

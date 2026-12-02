@@ -11,6 +11,7 @@ urlpatterns = [
     path('logout/', views.admin_logout_view, name='logout'),
     path('register/', views.user_register_view, name='register'),
     path('register/success/', views.register_success_view, name='register_success'),
+    path('forgot-password/', views.forgot_password_view, name='forgot_password'),
 
     # Patient Portal Auth URLs
     path('patient/login/', views.patient_login_view, name='patient_login'),

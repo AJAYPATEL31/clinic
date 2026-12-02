@@ -281,3 +281,30 @@ class DoctorRegister(models.Model):
 # Alias for compatibility
 DoctorRegistration = DoctorRegister
 
+
+class PasswordResetOTP(models.Model):
+    """
+    Temporary 6-digit OTP storage for Forgot Password workflow.
+    """
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='password_reset_otps'
+    )
+    email = models.EmailField(verbose_name='Email Address')
+    otp = models.CharField(max_length=6, verbose_name='6-Digit OTP')
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    is_used = models.BooleanField(default=False)
+
+    class Meta:
+        verbose_name = 'Password Reset OTP'
+        verbose_name_plural = 'Password Reset OTPs'
+        ordering = ['-created_at']
+
+    def is_expired(self):
+        return timezone.now() > self.expires_at
+
+    def __str__(self):
+        return f"OTP for {self.email} ({'Used' if self.is_used else 'Active'})"
+

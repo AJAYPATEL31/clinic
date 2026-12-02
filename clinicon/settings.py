@@ -108,4 +108,8 @@ LOGIN_URL = 'login'
 LOGIN_REDIRECT_URL = 'dashboard'
 LOGOUT_REDIRECT_URL = 'login'
 
+# Simulated email output to console for development/OTP flows
+EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+DEFAULT_FROM_EMAIL = 'noreply@clinicon.com'
+
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
