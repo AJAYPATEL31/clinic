@@ -13,6 +13,36 @@ from .models import (
 )
 
 
+def validate_strong_password(password, email='', full_name=''):
+    """
+    Validate password strength rules and Django's configured AUTH_PASSWORD_VALIDATORS.
+    Returns a list of validation error messages (empty if strong).
+    """
+    errors = []
+    if len(password) < 8:
+        errors.append("Password must be at least 8 characters long.")
+    if not re.search(r'[A-Z]', password):
+        errors.append("Password must contain at least one uppercase letter (A-Z).")
+    if not re.search(r'[a-z]', password):
+        errors.append("Password must contain at least one lowercase letter (a-z).")
+    if not re.search(r'\d', password):
+        errors.append("Password must contain at least one number (0-9).")
+    if not re.search(r'[^A-Za-z0-9]', password):
+        errors.append("Password must contain at least one special character (e.g. @, #, $, !).")
+
+    temp_user = CustomUser(email=email or '', first_name=full_name or '')
+    try:
+        validate_password(password, user=temp_user)
+    except DjangoValidationError as exc:
+        for msg in exc.messages:
+            if 'at least 8 characters' in msg and any('at least 8 characters' in e for e in errors):
+                continue
+            if msg not in errors:
+                errors.append(msg)
+
+    return errors
+
+
 class AdminLoginForm(forms.Form):
     """
     Day 1 & Day 2: Form for Admin Login using Email and Password
@@ -152,6 +182,53 @@ class OTPVerificationForm(forms.Form):
                 raise forms.ValidationError("This OTP has expired. Please request a new 6-digit OTP.")
             cleaned_data['otp_record'] = otp_record
 
+        return cleaned_data
+
+
+class ResetPasswordForm(forms.Form):
+    """
+    Task 2: Form to set a new strong password after OTP verification succeeds.
+    """
+    new_password = forms.CharField(
+        label="New Password",
+        widget=forms.PasswordInput(attrs={
+            'class': 'form-control',
+            'placeholder': '••••••••',
+            'id': 'resetNewPassword',
+            'autocomplete': 'new-password',
+            'required': True
+        })
+    )
+    confirm_password = forms.CharField(
+        label="Confirm New Password",
+        widget=forms.PasswordInput(attrs={
+            'class': 'form-control',
+            'placeholder': '••••••••',
+            'id': 'resetConfirmPassword',
+            'autocomplete': 'new-password',
+            'required': True
+        })
+    )
+
+    def __init__(self, *args, user=None, **kwargs):
+        self.user = user
+        super().__init__(*args, **kwargs)
+
+    def clean_new_password(self):
+        password = self.cleaned_data.get('new_password', '')
+        email = self.user.email if self.user else ''
+        full_name = self.user.first_name if self.user else ''
+        errors = validate_strong_password(password, email=email, full_name=full_name)
+        if errors:
+            raise forms.ValidationError(errors)
+        return password
+
+    def clean(self):
+        cleaned_data = super().clean()
+        new_password = cleaned_data.get('new_password')
+        confirm_password = cleaned_data.get('confirm_password')
+        if new_password and confirm_password and new_password != confirm_password:
+            self.add_error('confirm_password', "Passwords do not match.")
         return cleaned_data
 
 
@@ -456,35 +533,11 @@ class UserRegisterForm(forms.ModelForm):
 
     def clean_password(self):
         password = self.cleaned_data.get('password', '')
-        errors = []
-
-        if len(password) < 8:
-            errors.append("Password must be at least 8 characters long.")
-        if not re.search(r'[A-Z]', password):
-            errors.append("Password must contain at least one uppercase letter (A-Z).")
-        if not re.search(r'[a-z]', password):
-            errors.append("Password must contain at least one lowercase letter (a-z).")
-        if not re.search(r'\d', password):
-            errors.append("Password must contain at least one number (0-9).")
-        if not re.search(r'[^A-Za-z0-9]', password):
-            errors.append("Password must contain at least one special character (e.g. @, #, $, !).")
-
-        # Run Django's configured AUTH_PASSWORD_VALIDATORS (common/numeric/similarity)
         email = self.cleaned_data.get('email') or ''
         full_name = self.cleaned_data.get('full_name') or ''
-        temp_user = CustomUser(email=email, first_name=full_name)
-        try:
-            validate_password(password, user=temp_user)
-        except DjangoValidationError as exc:
-            for msg in exc.messages:
-                if 'at least 8 characters' in msg and any('at least 8 characters' in e for e in errors):
-                    continue
-                if msg not in errors:
-                    errors.append(msg)
-
+        errors = validate_strong_password(password, email=email, full_name=full_name)
         if errors:
             raise forms.ValidationError(errors)
-
         return password
 
     def clean(self):

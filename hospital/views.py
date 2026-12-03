@@ -20,6 +20,7 @@ from .forms import (
     PatientLoginForm,
     ForgotPasswordForm,
     OTPVerificationForm,
+    ResetPasswordForm,
     DoctorCategoryForm,
     DepartmentForm,
     DoctorRegisterForm,
@@ -792,6 +793,67 @@ def verify_otp_view(request):
         'form': form,
         'session_email': request.session.get('password_reset_email'),
         'title': 'Verify OTP - Clinic On',
+    })
+
+
+@never_cache
+def reset_password_view(request):
+    """
+    Task 2: Reset user password only when a matching OTP has been verified.
+    """
+    otp_verified = request.session.get('otp_verified')
+    verified_otp_id = request.session.get('verified_otp_id')
+
+    otp_record = None
+    if otp_verified and verified_otp_id:
+        otp_record = (
+            PasswordResetOTP.objects
+            .filter(pk=verified_otp_id, is_used=False)
+            .select_related('user')
+            .first()
+        )
+
+    if not otp_record or otp_record.is_expired():
+        for key in ('otp_verified', 'verified_reset_email', 'verified_otp_id'):
+            request.session.pop(key, None)
+        messages.error(request, "Please verify a valid 6-digit OTP before resetting your password.")
+        return redirect('verify_otp')
+
+    target_user = otp_record.user
+    if request.method == 'POST':
+        form = ResetPasswordForm(request.POST, user=target_user)
+        if form.is_valid():
+            new_password = form.cleaned_data['new_password']
+            with transaction.atomic():
+                target_user.set_password(new_password)
+                target_user.save()
+                otp_record.is_used = True
+                otp_record.save(update_fields=['is_used'])
+                PasswordResetOTP.objects.filter(email__iexact=target_user.email, is_used=False).update(is_used=True)
+
+            for key in (
+                'password_reset_email',
+                'password_reset_otp',
+                'password_reset_expires_at',
+                'otp_verified',
+                'verified_reset_email',
+                'verified_otp_id',
+            ):
+                request.session.pop(key, None)
+
+            messages.success(request, "Your password has been reset successfully! You can now sign in with your new password.")
+            if getattr(target_user, 'role', '') == 'Patient':
+                return redirect('patient_login')
+            return redirect('login')
+        else:
+            messages.error(request, "Please fix the password errors below.")
+    else:
+        form = ResetPasswordForm(user=target_user)
+
+    return render(request, 'hospital/reset_password.html', {
+        'form': form,
+        'target_email': target_user.email,
+        'title': 'Reset Password - Clinic On',
     })
 
 

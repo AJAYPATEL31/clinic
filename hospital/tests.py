@@ -1,8 +1,10 @@
+from datetime import timedelta
 import io
 from contextlib import redirect_stdout
 from django.core import mail
 from django.test import TestCase, Client
 from django.urls import reverse
+from django.utils import timezone
 from django.core.files.uploadedfile import SimpleUploadedFile
 from hospital.models import CustomUser, UserRegistration, UserRegister, LoginLog, Department, DoctorCategory, DoctorRegister, PasswordResetOTP
 
@@ -842,6 +844,118 @@ class ClinicOnProjectTests(TestCase):
         otp_record.refresh_from_db()
         self.assertTrue(otp_record.is_used)
         self.assertEqual(PasswordResetOTP.objects.filter(user=patient_user, is_used=False).count(), 1)
+
+    # ----------------------------------------------------
+    # Today's Tasks Tests:
+    # 1. OTP Verification Form
+    # 2. Password Reset if OTP Matches
+    # 3. Patient Dashboard HTML Template Design
+    # ----------------------------------------------------
+
+    def test_otp_verification_and_password_reset_flow(self):
+        """Task 1 & 2: Verify OTP form validates OTP and resets password only when OTP matches"""
+        patient_email = 'reset.patient@example.com'
+        patient_user = CustomUser.objects.create_user(
+            email=patient_email,
+            password='OldPassword@123',
+            first_name='Neha',
+            role='Patient',
+            is_active=True
+        )
+
+        # 1. Direct access to reset_password without verified OTP redirects to verify_otp
+        unverified_reset = self.client.get(reverse('reset_password'))
+        self.assertRedirects(unverified_reset, reverse('verify_otp'))
+
+        # 2. Request OTP
+        with redirect_stdout(io.StringIO()):
+            self.client.post(reverse('forgot_password'), {'email': patient_email})
+        otp_record = PasswordResetOTP.objects.filter(user=patient_user, is_used=False).first()
+        self.assertIsNotNone(otp_record)
+
+        # 3. GET verify_otp prefills session email and renders OTP form
+        verify_get = self.client.get(reverse('verify_otp'))
+        self.assertEqual(verify_get.status_code, 200)
+        self.assertTemplateUsed(verify_get, 'hospital/verify_otp.html')
+        verify_html = verify_get.content.decode('utf-8')
+        self.assertIn('id="verifyOtpForm"', verify_html)
+        self.assertIn('name="otp"', verify_html)
+        self.assertIn(patient_email, verify_html)
+
+        # 4. Wrong OTP fails verification and does not allow password reset
+        wrong_otp = '000000' if otp_record.otp != '000000' else '111111'
+        bad_verify = self.client.post(reverse('verify_otp'), {
+            'email': patient_email,
+            'otp': wrong_otp,
+        })
+        self.assertEqual(bad_verify.status_code, 200)
+        self.assertIn('Invalid OTP or email address', bad_verify.content.decode('utf-8'))
+        self.assertFalse(self.client.session.get('otp_verified', False))
+
+        # 5. Matching OTP succeeds and redirects to reset_password
+        good_verify = self.client.post(reverse('verify_otp'), {
+            'email': patient_email.upper(),
+            'otp': otp_record.otp,
+        })
+        self.assertRedirects(good_verify, reverse('reset_password'))
+        self.assertTrue(self.client.session.get('otp_verified'))
+
+        # 6. Weak password on reset form fails and preserves old password
+        weak_reset = self.client.post(reverse('reset_password'), {
+            'new_password': 'weak',
+            'confirm_password': 'weak',
+        })
+        self.assertEqual(weak_reset.status_code, 200)
+        self.assertTemplateUsed(weak_reset, 'hospital/reset_password.html')
+        patient_user.refresh_from_db()
+        self.assertTrue(patient_user.check_password('OldPassword@123'))
+
+        # 7. Strong matching password resets password, marks OTP used, clears session, and redirects to patient_login
+        strong_reset = self.client.post(reverse('reset_password'), {
+            'new_password': 'NewStrongPass@456',
+            'confirm_password': 'NewStrongPass@456',
+        })
+        self.assertRedirects(strong_reset, reverse('patient_login'))
+
+        patient_user.refresh_from_db()
+        self.assertTrue(patient_user.check_password('NewStrongPass@456'))
+        self.assertFalse(patient_user.check_password('OldPassword@123'))
+
+        otp_record.refresh_from_db()
+        self.assertTrue(otp_record.is_used)
+        self.assertIsNone(self.client.session.get('otp_verified'))
+        self.assertIsNone(self.client.session.get('password_reset_otp'))
+
+        # 8. Re-using the same OTP fails
+        reuse_resp = self.client.post(reverse('verify_otp'), {
+            'email': patient_email,
+            'otp': otp_record.otp,
+        })
+        self.assertEqual(reuse_resp.status_code, 200)
+        self.assertIn('Invalid OTP or email address', reuse_resp.content.decode('utf-8'))
+
+    def test_expired_otp_rejected_in_verification(self):
+        """Task 1 & 2: Expired OTP cannot be verified"""
+        patient_email = 'expired.otp@example.com'
+        patient_user = CustomUser.objects.create_user(
+            email=patient_email,
+            password='OldPassword@123',
+            role='Patient',
+            is_active=True
+        )
+        PasswordResetOTP.objects.create(
+            user=patient_user,
+            email=patient_email,
+            otp='654321',
+            expires_at=timezone.now() - timedelta(minutes=1),
+            is_used=False
+        )
+        resp = self.client.post(reverse('verify_otp'), {
+            'email': patient_email,
+            'otp': '654321',
+        })
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn('This OTP has expired', resp.content.decode('utf-8'))
 
 
 
