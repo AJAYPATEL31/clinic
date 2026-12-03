@@ -15,7 +15,16 @@ from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 from .models import DoctorCategory, Department, LoginLog, CustomUser, DoctorRegister, UserRegistration, UserRegister, PasswordResetOTP
-from .forms import AdminLoginForm, PatientLoginForm, ForgotPasswordForm, DoctorCategoryForm, DepartmentForm, DoctorRegisterForm, UserRegisterForm
+from .forms import (
+    AdminLoginForm,
+    PatientLoginForm,
+    ForgotPasswordForm,
+    OTPVerificationForm,
+    DoctorCategoryForm,
+    DepartmentForm,
+    DoctorRegisterForm,
+    UserRegisterForm,
+)
 
 
 def admin_required(view_func):
@@ -707,10 +716,12 @@ def forgot_password_view(request):
                 is_used=False
             )
 
-            # Store temporary OTP in session as well
+            # Store temporary OTP in session and clear any prior verified reset state
             request.session['password_reset_email'] = user.email
             request.session['password_reset_otp'] = otp
             request.session['password_reset_expires_at'] = expires_at.isoformat()
+            for key in ('otp_verified', 'verified_reset_email', 'verified_otp_id'):
+                request.session.pop(key, None)
 
             # Simulate sending email by printing OTP to console
             subject = "Clinic On - Password Reset OTP"
@@ -752,6 +763,35 @@ def forgot_password_view(request):
         'otp_sent': otp_sent,
         'target_email': target_email,
         'title': 'Forgot Password - Clinic On',
+    })
+
+
+@never_cache
+def verify_otp_view(request):
+    """
+    Task 1: Verify the 6-digit OTP before allowing password reset.
+    """
+    if request.method == 'POST':
+        form = OTPVerificationForm(request.POST)
+        if form.is_valid():
+            otp_record = form.cleaned_data['otp_record']
+            request.session['otp_verified'] = True
+            request.session['verified_reset_email'] = otp_record.email
+            request.session['verified_otp_id'] = otp_record.pk
+            messages.success(request, "OTP verified successfully! Please enter your new password.")
+            return redirect('reset_password')
+        else:
+            messages.error(request, "OTP verification failed. Please check the error below.")
+    else:
+        initial_data = {}
+        if request.session.get('password_reset_email'):
+            initial_data['email'] = request.session['password_reset_email']
+        form = OTPVerificationForm(initial=initial_data)
+
+    return render(request, 'hospital/verify_otp.html', {
+        'form': form,
+        'session_email': request.session.get('password_reset_email'),
+        'title': 'Verify OTP - Clinic On',
     })
 
 

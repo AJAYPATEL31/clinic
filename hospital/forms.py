@@ -2,7 +2,15 @@ import re
 from django import forms
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
-from .models import DoctorCategory, Department, DoctorRegister, CustomUser, UserRegistration, UserRegister
+from .models import (
+    DoctorCategory,
+    Department,
+    DoctorRegister,
+    CustomUser,
+    UserRegistration,
+    UserRegister,
+    PasswordResetOTP,
+)
 
 
 class AdminLoginForm(forms.Form):
@@ -85,6 +93,66 @@ class ForgotPasswordForm(forms.Form):
         if not CustomUser.objects.filter(email__iexact=email, is_active=True).exists():
             raise forms.ValidationError("No active account found with this email address.")
         return email
+
+
+class OTPVerificationForm(forms.Form):
+    """
+    Task 1: OTP verification form for matching 6-digit OTP against temporary storage.
+    """
+    email = forms.EmailField(
+        label="Registered Email Address",
+        widget=forms.EmailInput(attrs={
+            'class': 'form-control',
+            'placeholder': 'Enter your registered email address',
+            'id': 'verifyEmailInput',
+            'autocomplete': 'email',
+            'required': True
+        })
+    )
+    otp = forms.CharField(
+        label="6-Digit OTP",
+        min_length=6,
+        max_length=6,
+        widget=forms.TextInput(attrs={
+            'class': 'form-control text-center fw-bold',
+            'placeholder': 'Enter 6-digit OTP',
+            'id': 'verifyOtpInput',
+            'maxlength': '6',
+            'inputmode': 'numeric',
+            'autocomplete': 'one-time-code',
+            'style': 'letter-spacing: 6px; font-size: 1.15rem;',
+            'required': True
+        })
+    )
+
+    def clean_email(self):
+        return self.cleaned_data.get('email', '').strip().lower()
+
+    def clean_otp(self):
+        otp = self.cleaned_data.get('otp', '').strip()
+        if not otp.isdigit() or len(otp) != 6:
+            raise forms.ValidationError("Please enter a valid 6-digit numeric OTP.")
+        return otp
+
+    def clean(self):
+        cleaned_data = super().clean()
+        email = cleaned_data.get('email')
+        otp = cleaned_data.get('otp')
+
+        if email and otp:
+            otp_record = (
+                PasswordResetOTP.objects
+                .filter(email__iexact=email, otp=otp, is_used=False)
+                .order_by('-created_at')
+                .first()
+            )
+            if not otp_record:
+                raise forms.ValidationError("Invalid OTP or email address. Please check the 6-digit code and try again.")
+            if otp_record.is_expired():
+                raise forms.ValidationError("This OTP has expired. Please request a new 6-digit OTP.")
+            cleaned_data['otp_record'] = otp_record
+
+        return cleaned_data
 
 
 class DoctorCategoryForm(forms.ModelForm):
