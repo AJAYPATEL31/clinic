@@ -655,14 +655,20 @@ def patient_dashboard_view(request):
 
     patient_profile = UserRegister.objects.filter(user=request.user).first()
     recent_logins = LoginLog.objects.filter(user=request.user).order_by('-login_time')[:5]
-    active_doctors_count = DoctorRegister.objects.filter(is_active=True).count()
-    active_departments = Department.objects.filter(is_active=True)[:6]
+    active_doctors_qs = DoctorRegister.objects.filter(is_active=True).select_related('department', 'category')
+    active_doctors_count = active_doctors_qs.count()
+    active_doctors = active_doctors_qs.order_by('full_name')[:6]
+    active_departments_qs = Department.objects.filter(is_active=True)
+    active_departments_count = active_departments_qs.count()
+    active_departments = active_departments_qs[:6]
 
     return render(request, 'hospital/patient_dashboard.html', {
         'patient_profile': patient_profile,
         'recent_logins': recent_logins,
+        'active_doctors': active_doctors,
         'active_doctors_count': active_doctors_count,
         'active_departments': active_departments,
+        'active_departments_count': active_departments_count,
         'session_data': {
             'patient_id': request.session.get('patient_id'),
             'patient_name': request.session.get('patient_name'),

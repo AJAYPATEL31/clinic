@@ -957,6 +957,56 @@ class ClinicOnProjectTests(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertIn('This OTP has expired', resp.content.decode('utf-8'))
 
+    def test_patient_dashboard_template_sections_and_specialists(self):
+        """Task 3: Patient dashboard HTML template renders sidebar, profile, departments, and specialists"""
+        DoctorRegister.objects.create(
+            full_name='Asha Kulkarni',
+            email='dr.asha@clinicon.com',
+            phone='+91 98765 00001',
+            department=self.department,
+            category=self.category,
+            qualification='MBBS, DM (Cardiology)',
+            experience_years=11,
+            consultation_fee=950.00,
+            room_number='OPD 108',
+            is_active=True
+        )
+        patient_email = 'dash.patient@example.com'
+        patient_user = CustomUser.objects.create_user(
+            email=patient_email,
+            password='DashPass@123',
+            first_name='Sonal',
+            last_name='Desai',
+            phone='+91 98222 33445',
+            role='Patient',
+            is_active=True
+        )
+        UserRegister.objects.create(
+            user=patient_user,
+            full_name='Sonal Desai',
+            email=patient_email,
+            contact_number='+91 98222 33445',
+            role='Patient',
+            department_name='General Outpatient'
+        )
+
+        self.client.post(reverse('patient_login'), {
+            'email': patient_email,
+            'password': 'DashPass@123',
+        })
+        resp = self.client.get(reverse('patient_dashboard'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertTemplateUsed(resp, 'hospital/patient_dashboard.html')
+        html = resp.content.decode('utf-8')
+        self.assertIn('id="patientSidebar"', html)
+        self.assertIn('Welcome, Sonal Desai', html)
+        self.assertIn('My Patient Profile', html)
+        self.assertIn('Available Hospital Specialists', html)
+        self.assertIn('Dr. Asha Kulkarni', html)
+        self.assertIn('Cardiology', html)
+        self.assertIn('id="patientLogoutBtn"', html)
+        self.assertIn(reverse('forgot_password'), html)
+
 
 
 
