@@ -347,7 +347,7 @@
                             <div>
                                 <div class="text-muted text-uppercase fw-semibold" style="font-size: 0.7rem; letter-spacing: 0.5px;">Care Unit</div>
                                 <h5 class="fw-bold mt-2 mb-1 text-dark text-truncate" style="max-width: 150px;">
-                                    {{ patient_profile.department_name|default:"General Outpatient" }}
+                                    {{ profile_data.department_name|default:"General Outpatient" }}
                                 </h5>
                                 <span class="small text-muted">Assigned Unit</span>
                             </div>
@@ -381,34 +381,59 @@
                     <div class="card mb-4" id="patientProfileSection">
                         <div class="card-header d-flex justify-content-between align-items-center">
                             <span><i class="fa-solid fa-user-check me-2 text-success"></i>My Patient Profile</span>
-                            <span class="badge bg-light text-muted border font-monospace" style="font-size: 0.72rem;">
-                                ID #PAT-{{ session_data.patient_id|stringformat:"04d" }}
-                            </span>
+                            <div class="d-flex align-items-center gap-2">
+                                {% if profile_data.is_active %}
+                                    <span class="badge bg-success-subtle text-success border" style="font-size: 0.72rem;">Active Account</span>
+                                {% else %}
+                                    <span class="badge bg-secondary-subtle text-secondary border" style="font-size: 0.72rem;">Inactive</span>
+                                {% endif %}
+                                <span class="badge bg-light text-muted border font-monospace" style="font-size: 0.72rem;">
+                                    ID #PAT-{{ session_data.patient_id|stringformat:"04d" }}
+                                </span>
+                            </div>
                         </div>
                         <div class="card-body p-4">
                             <div class="row g-3 small">
                                 <div class="col-sm-6">
                                     <div class="p-3 bg-light rounded-3">
                                         <div class="text-muted text-uppercase fw-semibold" style="font-size: 0.68rem;">Full Name</div>
-                                        <div class="fw-semibold mt-1 text-dark">{{ session_data.patient_name }}</div>
+                                        <div class="fw-semibold mt-1 text-dark">{{ profile_data.full_name|default:session_data.patient_name }}</div>
                                     </div>
                                 </div>
                                 <div class="col-sm-6">
                                     <div class="p-3 bg-light rounded-3">
                                         <div class="text-muted text-uppercase fw-semibold" style="font-size: 0.68rem;">Registered Email</div>
-                                        <div class="fw-semibold mt-1 text-dark">{{ session_data.patient_email }}</div>
+                                        <div class="fw-semibold mt-1 text-dark">{{ profile_data.email|default:session_data.patient_email }}</div>
                                     </div>
                                 </div>
                                 <div class="col-sm-6">
                                     <div class="p-3 bg-light rounded-3">
                                         <div class="text-muted text-uppercase fw-semibold" style="font-size: 0.68rem;">Contact Number</div>
-                                        <div class="fw-semibold mt-1 text-dark">{{ patient_profile.contact_number|default:request.user.phone|default:"Not provided" }}</div>
+                                        <div class="fw-semibold mt-1 text-dark">{{ profile_data.contact_number|default:"Not provided" }}</div>
                                     </div>
                                 </div>
                                 <div class="col-sm-6">
                                     <div class="p-3 bg-light rounded-3">
                                         <div class="text-muted text-uppercase fw-semibold" style="font-size: 0.68rem;">Department / Unit</div>
-                                        <div class="fw-semibold mt-1 text-dark">{{ patient_profile.department_name|default:"General Outpatient" }}</div>
+                                        <div class="fw-semibold mt-1 text-dark">{{ profile_data.department_name|default:"General Outpatient" }}</div>
+                                    </div>
+                                </div>
+                                <div class="col-sm-6">
+                                    <div class="p-3 bg-light rounded-3">
+                                        <div class="text-muted text-uppercase fw-semibold" style="font-size: 0.68rem;">Account Role</div>
+                                        <div class="fw-semibold mt-1 text-dark">{{ profile_data.role|default:"Patient" }}</div>
+                                    </div>
+                                </div>
+                                <div class="col-sm-6">
+                                    <div class="p-3 bg-light rounded-3">
+                                        <div class="text-muted text-uppercase fw-semibold" style="font-size: 0.68rem;">Member Since</div>
+                                        <div class="fw-semibold mt-1 text-dark">
+                                            {% if profile_data.registered_at %}
+                                                {{ profile_data.registered_at|date:"M d, Y" }}
+                                            {% else %}
+                                                Active Member
+                                            {% endif %}
+                                        </div>
                                     </div>
                                 </div>
                             </div>

@@ -59,6 +59,50 @@ def get_client_ip(request):
     return ip
 
 
+def get_user_profile_data(user):
+    """
+    Fetch normalized profile details from UserRegister (with email/UserRegistration fallback)
+    and CustomUser for the logged-in user.
+    """
+    reg_profile = (
+        UserRegister.objects.filter(user=user).first()
+        or UserRegister.objects.filter(email__iexact=user.email).first()
+    )
+    fallback_reg = None if reg_profile else (
+        UserRegistration.objects.filter(user=user).first()
+        or UserRegistration.objects.filter(email__iexact=user.email).first()
+    )
+
+    profile_record = reg_profile or fallback_reg
+    full_name = (
+        profile_record.full_name
+        if profile_record and profile_record.full_name
+        else (f"{user.first_name} {user.last_name}".strip() or user.email)
+    )
+    return {
+        'record': reg_profile,
+        'full_name': full_name,
+        'email': profile_record.email if profile_record else user.email,
+        'contact_number': (
+            (profile_record.contact_number if profile_record else None)
+            or user.phone
+            or 'Not provided'
+        ),
+        'role': getattr(reg_profile, 'role', None) or getattr(user, 'role', 'Patient'),
+        'department_name': (
+            (profile_record.department_name if profile_record else None)
+            or 'General Outpatient'
+        ),
+        'registered_at': (
+            profile_record.registered_at
+            if profile_record
+            else (getattr(user, 'created_at', None) or user.date_joined)
+        ),
+        'is_active': profile_record.is_active if profile_record else user.is_active,
+        'last_login': user.last_login,
+    }
+
+
 # ==========================================
 # Day 1 & Day 2: Admin Login & Logout Views
 # ==========================================
@@ -594,18 +638,14 @@ def patient_login_view(request):
                     # Configure session lifetime based on Remember Me choice
                     request.session.set_expiry(1209600 if remember_me else 0)
 
-                    # Store patient session metadata
-                    patient_profile = UserRegister.objects.filter(user=user).first()
-                    display_name = (
-                        patient_profile.full_name
-                        if patient_profile
-                        else (f"{user.first_name} {user.last_name}".strip() or user.email)
-                    )
+                    # Store patient session metadata from fetched profile
+                    profile_data = get_user_profile_data(user)
+                    display_name = profile_data['full_name']
                     request.session['is_patient_logged_in'] = True
                     request.session['patient_id'] = user.id
-                    request.session['patient_email'] = user.email
+                    request.session['patient_email'] = profile_data['email']
                     request.session['patient_name'] = display_name
-                    request.session['patient_role'] = user.role
+                    request.session['patient_role'] = profile_data['role']
                     request.session['patient_login_at'] = timezone.localtime(timezone.now()).strftime('%d %b %Y, %I:%M %p')
 
                     LoginLog.objects.create(
@@ -653,7 +693,8 @@ def patient_dashboard_view(request):
         messages.info(request, "Please sign in to access your Patient Portal.")
         return redirect(f"{reverse('patient_login')}?next={request.path}")
 
-    patient_profile = UserRegister.objects.filter(user=request.user).first()
+    profile_data = get_user_profile_data(request.user)
+    patient_profile = profile_data['record']
     recent_logins = LoginLog.objects.filter(user=request.user).order_by('-login_time')[:5]
     active_doctors_qs = DoctorRegister.objects.filter(is_active=True).select_related('department', 'category')
     active_doctors_count = active_doctors_qs.count()
@@ -664,6 +705,7 @@ def patient_dashboard_view(request):
 
     return render(request, 'hospital/patient_dashboard.html', {
         'patient_profile': patient_profile,
+        'profile_data': profile_data,
         'recent_logins': recent_logins,
         'active_doctors': active_doctors,
         'active_doctors_count': active_doctors_count,
@@ -671,8 +713,8 @@ def patient_dashboard_view(request):
         'active_departments_count': active_departments_count,
         'session_data': {
             'patient_id': request.session.get('patient_id'),
-            'patient_name': request.session.get('patient_name'),
-            'patient_email': request.session.get('patient_email'),
+            'patient_name': request.session.get('patient_name') or profile_data['full_name'],
+            'patient_email': request.session.get('patient_email') or profile_data['email'],
             'patient_login_at': request.session.get('patient_login_at'),
         },
         'title': 'Patient Portal - Clinic On',

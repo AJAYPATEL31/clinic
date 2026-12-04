@@ -1007,6 +1007,47 @@ class ClinicOnProjectTests(TestCase):
         self.assertIn('id="patientLogoutBtn"', html)
         self.assertIn(reverse('forgot_password'), html)
 
+    def test_fetch_and_display_user_profile_data_after_login(self):
+        """Task 1: Fetch complete user profile data (including email fallback) and display after login"""
+        patient_email = 'profile.fetch@example.com'
+        patient_user = CustomUser.objects.create_user(
+            email=patient_email,
+            password='ProfilePass@123',
+            first_name='Rohan',
+            last_name='Mehta',
+            phone='+91 90000 12345',
+            role='Patient',
+            is_active=True
+        )
+        # Create UserRegister record linked by email (without explicit user FK) to test fallback lookup
+        UserRegister.objects.create(
+            user=None,
+            full_name='Rohan K. Mehta',
+            email=patient_email,
+            contact_number='+91 98989 76767',
+            role='Patient',
+            department_name='Orthopedics',
+            is_active=True
+        )
+
+        login_resp = self.client.post(reverse('patient_login'), {
+            'email': patient_email,
+            'password': 'ProfilePass@123',
+        }, follow=True)
+
+        self.assertEqual(login_resp.status_code, 200)
+        self.assertTemplateUsed(login_resp, 'hospital/patient_dashboard.html')
+        html = login_resp.content.decode('utf-8')
+        self.assertIn('Rohan K. Mehta', html)
+        self.assertIn(patient_email, html)
+        self.assertIn('+91 98989 76767', html)
+        self.assertIn('Orthopedics', html)
+        self.assertIn('Active Account', html)
+        self.assertEqual(login_resp.context['profile_data']['full_name'], 'Rohan K. Mehta')
+        self.assertEqual(login_resp.context['profile_data']['department_name'], 'Orthopedics')
+        self.assertIsNotNone(login_resp.context['profile_data']['registered_at'])
+        self.assertEqual(patient_user.email, patient_email)
+
 
 
 
