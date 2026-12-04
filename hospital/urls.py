@@ -18,6 +18,7 @@ urlpatterns = [
     # Patient Portal Auth & Navigation URLs
     path('patient/login/', views.patient_login_view, name='patient_login'),
     path('patient/dashboard/', views.patient_dashboard_view, name='patient_dashboard'),
+    path('patient/profile/', views.patient_profile_view, name='patient_profile'),
     path('patient/appointments/', views.patient_appointments_view, name='patient_appointments'),
     path('patient/suggestions/', views.patient_suggestions_view, name='patient_suggestions'),
     path('patient/services/', views.patient_services_view, name='patient_services'),

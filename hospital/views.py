@@ -741,6 +741,21 @@ def patient_dashboard_view(request):
 
 @never_cache
 @patient_required
+def patient_profile_view(request):
+    """
+    Task 3: Separate session-protected Patient Profile page displaying full user details.
+    """
+    context = _patient_base_context(request)
+    recent_logins = LoginLog.objects.filter(user=request.user).order_by('-login_time')[:5]
+    context.update({
+        'recent_logins': recent_logins,
+        'title': 'My Profile - Clinic On',
+    })
+    return render(request, 'hospital/patient_profile.html', context)
+
+
+@never_cache
+@patient_required
 def patient_appointments_view(request):
     """
     Patient Portal Appointments overview page listing specialists and OPD schedules.

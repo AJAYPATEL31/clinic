@@ -262,7 +262,7 @@
 
             <li class="nav-label">Profile &amp; Care</li>
             <li>
-                <a href="{% url 'patient_dashboard' %}#patientProfileSection" class="sidebar-link">
+                <a href="{% url 'patient_profile' %}" class="sidebar-link {% if request.resolver_match.url_name == 'patient_profile' %}active{% endif %}">
                     <i class="fa-solid fa-id-card"></i>
                     <span>My Profile</span>
                 </a>
@@ -318,6 +318,9 @@
                     </a>
                     <a href="{% url 'patient_services' %}" class="top-nav-link {% if request.resolver_match.url_name == 'patient_services' %}active{% endif %}">
                         <i class="fa-solid fa-hand-holding-medical me-1"></i>Services
+                    </a>
+                    <a href="{% url 'patient_profile' %}" class="top-nav-link {% if request.resolver_match.url_name == 'patient_profile' %}active{% endif %}">
+                        <i class="fa-solid fa-id-card me-1"></i>Profile
                     </a>
                 </nav>
             </div>

@@ -1,0 +1,153 @@
+{% extends 'hospital/patient_base.html' %}
+
+{% block title %}My Profile - Clinic On{% endblock %}
+{% block page_title %}My Profile{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
+    <div>
+        <h4 class="fw-bold mb-1">Patient Profile</h4>
+        <p class="text-muted small mb-0">View your registered account details, care unit, and recent login activity.</p>
+    </div>
+    <a href="{% url 'patient_dashboard' %}" class="btn btn-outline-secondary btn-sm">
+        <i class="fa-solid fa-arrow-left me-1"></i> Back to Dashboard
+    </a>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="fa-solid fa-id-card me-2 text-success"></i>Personal &amp; Account Information</span>
+                <div class="d-flex align-items-center gap-2">
+                    {% if profile_data.is_active %}
+                        <span class="badge bg-success-subtle text-success border" style="font-size: 0.72rem;">Active Account</span>
+                    {% else %}
+                        <span class="badge bg-secondary-subtle text-secondary border" style="font-size: 0.72rem;">Inactive</span>
+                    {% endif %}
+                    <span class="badge bg-light text-muted border font-monospace" style="font-size: 0.72rem;">
+                        ID #PAT-{{ session_data.patient_id|stringformat:"04d" }}
+                    </span>
+                </div>
+            </div>
+            <div class="card-body p-4">
+                <div class="d-flex align-items-center gap-3 pb-4 mb-4 border-bottom">
+                    <div class="rounded-circle d-flex align-items-center justify-content-center fw-bold text-white shadow-sm"
+                         style="width: 68px; height: 68px; font-size: 1.5rem; background: linear-gradient(135deg, #0d9488, #0284c7); flex-shrink: 0;">
+                        {{ profile_data.full_name|slice:":1"|upper }}
+                    </div>
+                    <div>
+                        <h5 class="fw-bold mb-1 text-dark">{{ profile_data.full_name }}</h5>
+                        <div class="text-muted small mb-1">
+                            <i class="fa-solid fa-envelope me-1"></i>{{ profile_data.email }}
+                        </div>
+                        <span class="badge bg-primary-subtle text-primary border" style="font-size: 0.72rem;">
+                            {{ profile_data.role|default:"Patient" }}
+                        </span>
+                    </div>
+                </div>
+
+                <div class="row g-3 small">
+                    <div class="col-sm-6">
+                        <div class="p-3 bg-light rounded-3">
+                            <div class="text-muted text-uppercase fw-semibold" style="font-size: 0.68rem;">Full Name</div>
+                            <div class="fw-semibold mt-1 text-dark">{{ profile_data.full_name }}</div>
+                        </div>
+                    </div>
+                    <div class="col-sm-6">
+                        <div class="p-3 bg-light rounded-3">
+                            <div class="text-muted text-uppercase fw-semibold" style="font-size: 0.68rem;">Registered Email</div>
+                            <div class="fw-semibold mt-1 text-dark">{{ profile_data.email }}</div>
+                        </div>
+                    </div>
+                    <div class="col-sm-6">
+                        <div class="p-3 bg-light rounded-3">
+                            <div class="text-muted text-uppercase fw-semibold" style="font-size: 0.68rem;">Contact Number</div>
+                            <div class="fw-semibold mt-1 text-dark">{{ profile_data.contact_number|default:"Not provided" }}</div>
+                        </div>
+                    </div>
+                    <div class="col-sm-6">
+                        <div class="p-3 bg-light rounded-3">
+                            <div class="text-muted text-uppercase fw-semibold" style="font-size: 0.68rem;">Department / Care Unit</div>
+                            <div class="fw-semibold mt-1 text-dark">{{ profile_data.department_name|default:"General Outpatient" }}</div>
+                        </div>
+                    </div>
+                    <div class="col-sm-6">
+                        <div class="p-3 bg-light rounded-3">
+                            <div class="text-muted text-uppercase fw-semibold" style="font-size: 0.68rem;">Account Role</div>
+                            <div class="fw-semibold mt-1 text-dark">{{ profile_data.role|default:"Patient" }}</div>
+                        </div>
+                    </div>
+                    <div class="col-sm-6">
+                        <div class="p-3 bg-light rounded-3">
+                            <div class="text-muted text-uppercase fw-semibold" style="font-size: 0.68rem;">Member Since</div>
+                            <div class="fw-semibold mt-1 text-dark">
+                                {% if profile_data.registered_at %}
+                                    {{ profile_data.registered_at|date:"M d, Y" }}
+                                {% else %}
+                                    Active Member
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-sm-6">
+                        <div class="p-3 bg-light rounded-3">
+                            <div class="text-muted text-uppercase fw-semibold" style="font-size: 0.68rem;">Current Session Started</div>
+                            <div class="fw-semibold mt-1 text-dark">{{ session_data.patient_login_at|default:"Active Now" }}</div>
+                        </div>
+                    </div>
+                    <div class="col-sm-6">
+                        <div class="p-3 bg-light rounded-3">
+                            <div class="text-muted text-uppercase fw-semibold" style="font-size: 0.68rem;">Last Login</div>
+                            <div class="fw-semibold mt-1 text-dark">
+                                {% if profile_data.last_login %}
+                                    {{ profile_data.last_login|date:"M d, Y h:i A" }}
+                                {% else %}
+                                    Just now
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card mb-4">
+            <div class="card-header">
+                <i class="fa-solid fa-shield-halved me-2 text-primary"></i>Security &amp; Quick Links
+            </div>
+            <div class="card-body p-3 d-grid gap-2">
+                <a href="{% url 'forgot_password' %}" class="btn btn-outline-primary btn-sm">
+                    <i class="fa-solid fa-key me-1"></i> Reset Password with OTP
+                </a>
+                <a href="{% url 'patient_appointments' %}" class="btn btn-light btn-sm border">
+                    <i class="fa-solid fa-calendar-check me-1"></i> View Appointments
+                </a>
+                <a href="{% url 'patient_services' %}" class="btn btn-light btn-sm border">
+                    <i class="fa-solid fa-hand-holding-medical me-1"></i> Explore Services
+                </a>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <i class="fa-solid fa-clock-rotate-left me-2 text-secondary"></i>Recent Login Activity
+            </div>
+            <div class="card-body p-3">
+                <ul class="list-group list-group-flush small">
+                    {% for log in recent_logins %}
+                        <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
+                            <span>{{ log.login_time|date:"M d, Y h:i A" }}</span>
+                            <span class="badge bg-success-subtle text-success">{{ log.status }}</span>
+                        </li>
+                    {% empty %}
+                        <li class="list-group-item px-0 text-muted">No prior login logs recorded.</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

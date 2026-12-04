@@ -102,6 +102,9 @@
                     <span class="badge bg-light text-muted border font-monospace" style="font-size: 0.72rem;">
                         ID #PAT-{{ session_data.patient_id|stringformat:"04d" }}
                     </span>
+                    <a href="{% url 'patient_profile' %}" class="btn btn-outline-primary btn-sm py-0 px-2" style="font-size: 0.74rem;">
+                        Full Profile
+                    </a>
                 </div>
             </div>
             <div class="card-body p-4">

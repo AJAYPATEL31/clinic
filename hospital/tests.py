@@ -1106,6 +1106,52 @@ class ClinicOnProjectTests(TestCase):
         self.assertTemplateUsed(serv_resp, 'hospital/patient_services.html')
         self.assertIn('Hospital Clinical Services', serv_resp.content.decode('utf-8'))
 
+    def test_separate_patient_profile_page_and_view(self):
+        """Task 3: Separate profile HTML page and session-protected view"""
+        patient_email = 'separate.profile@example.com'
+        patient_user = CustomUser.objects.create_user(
+            email=patient_email,
+            password='ProfileView@123',
+            first_name='Kavita',
+            last_name='Nair',
+            phone='+91 97111 22334',
+            role='Patient',
+            is_active=True
+        )
+        UserRegister.objects.create(
+            user=patient_user,
+            full_name='Kavita Nair',
+            email=patient_email,
+            contact_number='+91 97111 22334',
+            role='Patient',
+            department_name='Pediatrics',
+            is_active=True
+        )
+
+        # Unauthenticated access redirects to patient_login
+        anon_resp = self.client.get(reverse('patient_profile'))
+        self.assertEqual(anon_resp.status_code, 302)
+        self.assertIn(reverse('patient_login'), anon_resp.url)
+
+        # Log in and open separate profile page
+        self.client.post(reverse('patient_login'), {
+            'email': patient_email,
+            'password': 'ProfileView@123',
+        })
+        prof_resp = self.client.get(reverse('patient_profile'))
+        self.assertEqual(prof_resp.status_code, 200)
+        self.assertTemplateUsed(prof_resp, 'hospital/patient_profile.html')
+        html = prof_resp.content.decode('utf-8')
+        self.assertIn('Patient Profile', html)
+        self.assertIn('Kavita Nair', html)
+        self.assertIn(patient_email, html)
+        self.assertIn('+91 97111 22334', html)
+        self.assertIn('Pediatrics', html)
+        self.assertIn('Active Account', html)
+        self.assertIn('Recent Login Activity', html)
+        self.assertIn(reverse('forgot_password'), html)
+        self.assertIn('id="patientLogoutBtn"', html)
+
 
 
 
