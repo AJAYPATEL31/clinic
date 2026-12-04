@@ -1048,6 +1048,64 @@ class ClinicOnProjectTests(TestCase):
         self.assertIsNotNone(login_resp.context['profile_data']['registered_at'])
         self.assertEqual(patient_user.email, patient_email)
 
+    def test_patient_navigation_links_appointments_suggestions_services(self):
+        """Task 2: Navigation links (Appointments, Suggestions, Services) render and serve pages"""
+        patient_email = 'nav.patient@example.com'
+        patient_user = CustomUser.objects.create_user(
+            email=patient_email,
+            password='NavPass@123',
+            first_name='Aarti',
+            role='Patient',
+            is_active=True
+        )
+        UserRegister.objects.create(
+            user=patient_user,
+            full_name='Aarti Shah',
+            email=patient_email,
+            contact_number='+91 98111 00099',
+            role='Patient',
+            department_name='General Outpatient'
+        )
+
+        # Unauthenticated access to navigation pages redirects to patient_login
+        for url_name in ('patient_appointments', 'patient_suggestions', 'patient_services'):
+            anon_resp = self.client.get(reverse(url_name))
+            self.assertEqual(anon_resp.status_code, 302)
+            self.assertIn(reverse('patient_login'), anon_resp.url)
+
+        # Log in as patient
+        self.client.post(reverse('patient_login'), {
+            'email': patient_email,
+            'password': 'NavPass@123',
+        })
+
+        # Dashboard includes Appointments, Suggestions, and Services navigation links
+        dash_resp = self.client.get(reverse('patient_dashboard'))
+        self.assertEqual(dash_resp.status_code, 200)
+        dash_html = dash_resp.content.decode('utf-8')
+        self.assertIn(reverse('patient_appointments'), dash_html)
+        self.assertIn(reverse('patient_suggestions'), dash_html)
+        self.assertIn(reverse('patient_services'), dash_html)
+        self.assertIn('Appointments', dash_html)
+        self.assertIn('Suggestions', dash_html)
+        self.assertIn('Services', dash_html)
+
+        # Each navigation route renders cleanly for authenticated patient
+        appt_resp = self.client.get(reverse('patient_appointments'))
+        self.assertEqual(appt_resp.status_code, 200)
+        self.assertTemplateUsed(appt_resp, 'hospital/patient_appointments.html')
+        self.assertIn('Doctor Appointments', appt_resp.content.decode('utf-8'))
+
+        sugg_resp = self.client.get(reverse('patient_suggestions'))
+        self.assertEqual(sugg_resp.status_code, 200)
+        self.assertTemplateUsed(sugg_resp, 'hospital/patient_suggestions.html')
+        self.assertIn('Care &amp; Visit Suggestions', sugg_resp.content.decode('utf-8'))
+
+        serv_resp = self.client.get(reverse('patient_services'))
+        self.assertEqual(serv_resp.status_code, 200)
+        self.assertTemplateUsed(serv_resp, 'hospital/patient_services.html')
+        self.assertIn('Hospital Clinical Services', serv_resp.content.decode('utf-8'))
+
 
 
 

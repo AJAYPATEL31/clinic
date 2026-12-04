@@ -15,9 +15,12 @@ urlpatterns = [
     path('verify-otp/', views.verify_otp_view, name='verify_otp'),
     path('reset-password/', views.reset_password_view, name='reset_password'),
 
-    # Patient Portal Auth URLs
+    # Patient Portal Auth & Navigation URLs
     path('patient/login/', views.patient_login_view, name='patient_login'),
     path('patient/dashboard/', views.patient_dashboard_view, name='patient_dashboard'),
+    path('patient/appointments/', views.patient_appointments_view, name='patient_appointments'),
+    path('patient/suggestions/', views.patient_suggestions_view, name='patient_suggestions'),
+    path('patient/services/', views.patient_services_view, name='patient_services'),
     path('patient/logout/', views.patient_logout_view, name='patient_logout'),
 
     # Day 3 Doctor Category CRUD URLs

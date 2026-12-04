@@ -685,40 +685,105 @@ def patient_login_view(request):
     })
 
 
-def patient_dashboard_view(request):
+def patient_required(view_func):
     """
-    Session-protected Patient Portal dashboard view.
+    Restrict view access to authenticated Patient users with an active patient session.
     """
-    if not request.user.is_authenticated or not request.session.get('is_patient_logged_in') or getattr(request.user, 'role', '') != 'Patient':
-        messages.info(request, "Please sign in to access your Patient Portal.")
-        return redirect(f"{reverse('patient_login')}?next={request.path}")
+    @wraps(view_func)
+    def _wrapped_view(request, *args, **kwargs):
+        if (
+            not request.user.is_authenticated
+            or not request.session.get('is_patient_logged_in')
+            or getattr(request.user, 'role', '') != 'Patient'
+        ):
+            messages.info(request, "Please sign in to access your Patient Portal.")
+            return redirect(f"{reverse('patient_login')}?next={request.path}")
+        return view_func(request, *args, **kwargs)
+    return _wrapped_view
 
+
+def _patient_base_context(request):
+    """Build shared profile and session context for Patient Portal views."""
     profile_data = get_user_profile_data(request.user)
-    patient_profile = profile_data['record']
-    recent_logins = LoginLog.objects.filter(user=request.user).order_by('-login_time')[:5]
-    active_doctors_qs = DoctorRegister.objects.filter(is_active=True).select_related('department', 'category')
-    active_doctors_count = active_doctors_qs.count()
-    active_doctors = active_doctors_qs.order_by('full_name')[:6]
-    active_departments_qs = Department.objects.filter(is_active=True)
-    active_departments_count = active_departments_qs.count()
-    active_departments = active_departments_qs[:6]
-
-    return render(request, 'hospital/patient_dashboard.html', {
-        'patient_profile': patient_profile,
+    return {
+        'patient_profile': profile_data['record'],
         'profile_data': profile_data,
-        'recent_logins': recent_logins,
-        'active_doctors': active_doctors,
-        'active_doctors_count': active_doctors_count,
-        'active_departments': active_departments,
-        'active_departments_count': active_departments_count,
         'session_data': {
             'patient_id': request.session.get('patient_id'),
             'patient_name': request.session.get('patient_name') or profile_data['full_name'],
             'patient_email': request.session.get('patient_email') or profile_data['email'],
             'patient_login_at': request.session.get('patient_login_at'),
         },
+    }
+
+
+@never_cache
+@patient_required
+def patient_dashboard_view(request):
+    """
+    Session-protected Patient Portal dashboard view.
+    """
+    context = _patient_base_context(request)
+    recent_logins = LoginLog.objects.filter(user=request.user).order_by('-login_time')[:5]
+    active_doctors_qs = DoctorRegister.objects.filter(is_active=True).select_related('department', 'category')
+    active_departments_qs = Department.objects.filter(is_active=True)
+
+    context.update({
+        'recent_logins': recent_logins,
+        'active_doctors': active_doctors_qs.order_by('full_name')[:6],
+        'active_doctors_count': active_doctors_qs.count(),
+        'active_departments': active_departments_qs[:6],
+        'active_departments_count': active_departments_qs.count(),
         'title': 'Patient Portal - Clinic On',
     })
+    return render(request, 'hospital/patient_dashboard.html', context)
+
+
+@never_cache
+@patient_required
+def patient_appointments_view(request):
+    """
+    Patient Portal Appointments overview page listing specialists and OPD schedules.
+    """
+    context = _patient_base_context(request)
+    specialists = DoctorRegister.objects.filter(is_active=True).select_related('department', 'category').order_by('full_name')
+    context.update({
+        'specialists': specialists,
+        'title': 'Appointments - Clinic On',
+    })
+    return render(request, 'hospital/patient_appointments.html', context)
+
+
+@never_cache
+@patient_required
+def patient_suggestions_view(request):
+    """
+    Patient Portal Health & Care Suggestions page.
+    """
+    context = _patient_base_context(request)
+    departments = Department.objects.filter(is_active=True).order_by('name')
+    context.update({
+        'departments': departments,
+        'title': 'Suggestions - Clinic On',
+    })
+    return render(request, 'hospital/patient_suggestions.html', context)
+
+
+@never_cache
+@patient_required
+def patient_services_view(request):
+    """
+    Patient Portal Clinical Services & Consultation Categories page.
+    """
+    context = _patient_base_context(request)
+    departments = Department.objects.filter(is_active=True).order_by('name')
+    categories = DoctorCategory.objects.filter(is_active=True).select_related('department').order_by('department__name', 'name')
+    context.update({
+        'departments': departments,
+        'categories': categories,
+        'title': 'Services - Clinic On',
+    })
+    return render(request, 'hospital/patient_services.html', context)
 
 
 def patient_logout_view(request):
