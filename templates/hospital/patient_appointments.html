@@ -14,15 +14,15 @@
     </a>
 </div>
 
-<div class="card">
-    <div class="card-header d-flex justify-content-between align-items-center">
+<div class="card border-0 shadow-sm rounded-3">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
         <span><i class="fa-solid fa-calendar-check me-2 text-success"></i>Available Specialists for OPD Visits</span>
         <span class="badge bg-success-subtle text-success border">{{ specialists|length }} Available</span>
     </div>
     <div class="card-body p-0">
         {% if specialists %}
             <div class="table-responsive">
-                <table class="table mb-0">
+                <table class="table table-hover align-middle custom-table mb-0">
                     <thead>
                         <tr>
                             <th>Doctor</th>

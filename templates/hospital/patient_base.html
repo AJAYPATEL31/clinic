@@ -1,175 +1,65 @@
+{% load static %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Patient Portal - Clinic On{% endblock %}</title>
+    <!-- Bootstrap 5.3 CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Font Awesome 6 -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <!-- Google Fonts: Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'css/custom.css' %}">
     <style>
-        :root {
-            --sidebar-width: 250px;
-            --bg-page: #f8fafc;
-            --sidebar-border: #e2e8f0;
-            --primary-teal: #0d9488;
-            --text-main: #0f172a;
-        }
         body {
             font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-            background-color: var(--bg-page);
-            color: var(--text-main);
-            min-height: 100vh;
-            margin: 0;
-            display: flex;
+            background-color: #f8fafc;
+            color: #0f172a;
         }
-        .patient-sidebar {
-            width: var(--sidebar-width);
-            background: #ffffff;
-            border-right: 1px solid var(--sidebar-border);
-            height: 100vh;
-            position: fixed;
-            top: 0;
-            left: 0;
-            display: flex;
-            flex-direction: column;
-            z-index: 1000;
-            transition: transform 0.25s ease;
-        }
-        .sidebar-brand {
-            padding: 20px;
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            border-bottom: 1px solid var(--sidebar-border);
+        @media (min-width: 992px) {
+            .patient-sidebar.offcanvas-lg {
+                width: 260px;
+                min-width: 260px;
+                position: sticky;
+                top: 0;
+                height: 100vh;
+            }
         }
         .brand-badge {
             width: 38px;
             height: 38px;
-            border-radius: 10px;
             background: linear-gradient(135deg, #0d9488, #0284c7);
-            color: #ffffff;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 1.1rem;
-        }
-        .sidebar-nav {
-            padding: 16px 12px;
-            flex: 1;
-            overflow-y: auto;
-            list-style: none;
-            margin: 0;
-        }
-        .nav-label {
-            font-size: 0.7rem;
-            font-weight: 600;
-            color: #94a3b8;
-            text-transform: uppercase;
-            letter-spacing: 0.6px;
-            padding: 12px 12px 6px;
-        }
-        .sidebar-link {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            padding: 10px 14px;
-            color: #64748b;
-            text-decoration: none;
-            font-weight: 500;
-            font-size: 0.9rem;
-            border-radius: 8px;
-            margin-bottom: 4px;
-            transition: all 0.15s ease;
-        }
-        .sidebar-link:hover {
-            color: #0f172a;
-            background-color: #f1f5f9;
-        }
-        .sidebar-link.active {
-            color: #0f766e;
-            background-color: #f0fdfa;
-            font-weight: 600;
-        }
-        .sidebar-link i {
-            width: 18px;
-            text-align: center;
-        }
-        .sidebar-footer {
-            padding: 14px 16px;
-            border-top: 1px solid var(--sidebar-border);
-            background-color: #ffffff;
-        }
-        .app-main {
-            margin-left: var(--sidebar-width);
-            flex: 1;
-            min-height: 100vh;
-            display: flex;
-            flex-direction: column;
-            width: calc(100% - var(--sidebar-width));
-        }
-        .app-header {
-            height: 64px;
-            background: #ffffff;
-            border-bottom: 1px solid var(--sidebar-border);
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 0 28px;
-            position: sticky;
-            top: 0;
-            z-index: 999;
-        }
-        .top-nav-links {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-        .top-nav-link {
-            font-size: 0.84rem;
-            font-weight: 500;
-            color: #475569;
-            text-decoration: none;
-            padding: 6px 12px;
-            border-radius: 7px;
-            transition: all 0.15s ease;
-        }
-        .top-nav-link:hover {
-            background-color: #f1f5f9;
-            color: #0f172a;
-        }
-        .top-nav-link.active {
-            background-color: #f0fdfa;
-            color: #0f766e;
-            font-weight: 600;
-        }
-        .content-area {
-            padding: 28px;
-            flex: 1;
         }
         .welcome-banner {
             background: linear-gradient(135deg, #0f766e 0%, #0d9488 55%, #0284c7 100%);
-            color: #ffffff;
-            border-radius: 14px;
-            padding: 24px 28px;
-            margin-bottom: 24px;
-            box-shadow: 0 6px 20px -4px rgba(13, 148, 136, 0.25);
         }
-        .card {
-            border: 1px solid #e2e8f0;
-            border-radius: 12px;
-            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
-            background-color: #ffffff;
+        .sidebar-nav .nav-link {
+            color: #64748b;
+            font-weight: 500;
+            font-size: 0.9rem;
+            border-radius: 0.5rem;
+            padding: 0.6rem 0.85rem;
+            display: flex;
+            align-items: center;
+            gap: 0.7rem;
+            transition: all 0.15s ease;
         }
-        .card-header {
-            background-color: #ffffff;
-            border-bottom: 1px solid #f1f5f9;
-            font-weight: 600;
-            padding: 14px 18px;
-            font-size: 0.92rem;
+        .sidebar-nav .nav-link:hover {
             color: #0f172a;
+            background-color: #f1f5f9;
+        }
+        .sidebar-nav .nav-link.active {
+            color: #0f766e;
+            background-color: #f0fdfa;
+            font-weight: 600;
+        }
+        .sidebar-nav .nav-link i {
+            width: 18px;
+            text-align: center;
         }
         .metric-icon {
             width: 42px;
@@ -179,197 +69,229 @@
             align-items: center;
             justify-content: center;
             font-size: 1.1rem;
+            flex-shrink: 0;
         }
-        .table th {
+        .table thead th {
             background-color: #f8fafc;
             color: #475569;
             font-weight: 600;
-            font-size: 0.78rem;
+            font-size: 0.76rem;
             text-transform: uppercase;
             letter-spacing: 0.4px;
-            border-top: none;
-            border-bottom: 1px solid #e2e8f0;
-            padding: 11px 16px;
-        }
-        .table td {
-            padding: 12px 16px;
-            vertical-align: middle;
-            font-size: 0.87rem;
-            color: #334155;
-            border-bottom: 1px solid #f1f5f9;
-        }
-        .footer {
-            padding: 14px 28px;
-            background: #ffffff;
-            border-top: 1px solid var(--sidebar-border);
-            font-size: 0.8rem;
-            color: #94a3b8;
-        }
-        @media (max-width: 991px) {
-            .patient-sidebar {
-                transform: translateX(-100%);
-            }
-            .patient-sidebar.show {
-                transform: translateX(0);
-            }
-            .app-main {
-                margin-left: 0;
-                width: 100%;
-            }
         }
     </style>
     {% block extra_css %}{% endblock %}
 </head>
-<body>
-    <!-- Patient Portal Sidebar -->
-    <aside class="patient-sidebar" id="patientSidebar">
-        <div class="sidebar-brand">
-            <div class="brand-badge">
-                <i class="fa-solid fa-heart-pulse"></i>
-            </div>
-            <div>
-                <div class="fw-bold" style="font-size: 1.05rem;">Clinic On</div>
-                <div class="text-muted text-uppercase fw-semibold" style="font-size: 0.68rem; letter-spacing: 0.5px;">Patient Portal</div>
-            </div>
-        </div>
-
-        <ul class="sidebar-nav">
-            <li class="nav-label">Patient Menu</li>
-            <li>
-                <a href="{% url 'patient_dashboard' %}" class="sidebar-link {% if request.resolver_match.url_name == 'patient_dashboard' %}active{% endif %}">
-                    <i class="fa-solid fa-house-medical"></i>
-                    <span>Dashboard Overview</span>
-                </a>
-            </li>
-            <li>
-                <a href="{% url 'patient_appointments' %}" class="sidebar-link {% if request.resolver_match.url_name == 'patient_appointments' %}active{% endif %}">
-                    <i class="fa-solid fa-calendar-check"></i>
-                    <span>Appointments</span>
-                </a>
-            </li>
-            <li>
-                <a href="{% url 'patient_suggestions' %}" class="sidebar-link {% if request.resolver_match.url_name == 'patient_suggestions' %}active{% endif %}">
-                    <i class="fa-solid fa-lightbulb"></i>
-                    <span>Suggestions</span>
-                </a>
-            </li>
-            <li>
-                <a href="{% url 'patient_services' %}" class="sidebar-link {% if request.resolver_match.url_name == 'patient_services' %}active{% endif %}">
-                    <i class="fa-solid fa-hand-holding-medical"></i>
-                    <span>Services</span>
-                </a>
-            </li>
-
-            <li class="nav-label">Profile &amp; Care</li>
-            <li>
-                <a href="{% url 'patient_profile' %}" class="sidebar-link {% if request.resolver_match.url_name == 'patient_profile' %}active{% endif %}">
-                    <i class="fa-solid fa-id-card"></i>
-                    <span>My Profile</span>
-                </a>
-            </li>
-            <li>
-                <a href="{% url 'patient_dashboard' %}#specialistsSection" class="sidebar-link">
-                    <i class="fa-solid fa-user-doctor"></i>
-                    <span>Hospital Specialists</span>
-                </a>
-            </li>
-            <li>
-                <a href="{% url 'patient_dashboard' %}#departmentsSection" class="sidebar-link">
-                    <i class="fa-solid fa-building"></i>
-                    <span>Clinical Departments</span>
-                </a>
-            </li>
-
-            <li class="nav-label">Account &amp; Security</li>
-            <li>
-                <a href="{% url 'forgot_password' %}" class="sidebar-link">
-                    <i class="fa-solid fa-key"></i>
-                    <span>Reset Password (OTP)</span>
-                </a>
-            </li>
-        </ul>
-
-        <div class="sidebar-footer">
-            <div class="d-flex align-items-center justify-content-between gap-2">
-                <div class="overflow-hidden">
-                    <div class="fw-semibold text-truncate" style="font-size: 0.82rem;">{{ session_data.patient_name }}</div>
-                    <div class="text-muted text-truncate" style="font-size: 0.72rem;">Patient Account</div>
+<body class="bg-light">
+    <div class="d-flex min-vh-100">
+        <!-- Responsive Bootstrap 5 Offcanvas Sidebar -->
+        <aside class="patient-sidebar offcanvas-lg offcanvas-start bg-white border-end d-flex flex-column"
+               tabindex="-1"
+               id="patientSidebar"
+               aria-labelledby="patientSidebarLabel">
+            <div class="d-flex align-items-center justify-content-between p-3 border-bottom">
+                <div class="d-flex align-items-center gap-2">
+                    <div class="brand-badge rounded-3 text-white d-flex align-items-center justify-content-center shadow-sm">
+                        <i class="fa-solid fa-heart-pulse"></i>
+                    </div>
+                    <div>
+                        <div class="fw-bold lh-sm" id="patientSidebarLabel" style="font-size: 1.02rem;">Clinic On</div>
+                        <div class="text-muted text-uppercase fw-semibold" style="font-size: 0.66rem; letter-spacing: 0.5px;">Patient Portal</div>
+                    </div>
                 </div>
-                <span class="badge bg-success-subtle text-success border" style="font-size: 0.68rem;">Active</span>
-            </div>
-        </div>
-    </aside>
-
-    <!-- Main Content -->
-    <div class="app-main">
-        <header class="app-header">
-            <div class="d-flex align-items-center gap-3">
-                <button class="btn btn-light btn-sm d-lg-none" id="patientSidebarToggle" type="button">
-                    <i class="fa-solid fa-bars"></i>
-                </button>
-                <div class="fw-semibold text-dark">{% block page_title %}Patient Dashboard{% endblock %}</div>
-
-                <nav class="top-nav-links d-none d-xl-flex ms-3" aria-label="Patient Portal Navigation">
-                    <a href="{% url 'patient_appointments' %}" class="top-nav-link {% if request.resolver_match.url_name == 'patient_appointments' %}active{% endif %}">
-                        <i class="fa-solid fa-calendar-check me-1"></i>Appointments
-                    </a>
-                    <a href="{% url 'patient_suggestions' %}" class="top-nav-link {% if request.resolver_match.url_name == 'patient_suggestions' %}active{% endif %}">
-                        <i class="fa-solid fa-lightbulb me-1"></i>Suggestions
-                    </a>
-                    <a href="{% url 'patient_services' %}" class="top-nav-link {% if request.resolver_match.url_name == 'patient_services' %}active{% endif %}">
-                        <i class="fa-solid fa-hand-holding-medical me-1"></i>Services
-                    </a>
-                    <a href="{% url 'patient_profile' %}" class="top-nav-link {% if request.resolver_match.url_name == 'patient_profile' %}active{% endif %}">
-                        <i class="fa-solid fa-id-card me-1"></i>Profile
-                    </a>
-                </nav>
+                <button type="button" class="btn-close d-lg-none" data-bs-dismiss="offcanvas" data-bs-target="#patientSidebar" aria-label="Close"></button>
             </div>
 
-            <div class="d-flex align-items-center gap-3">
-                <span class="badge bg-success-subtle text-success border small d-none d-sm-inline-flex align-items-center gap-1">
-                    <i class="fa-solid fa-shield-check"></i> Session Authenticated
-                </span>
-                <span class="text-muted small d-none d-md-inline">{{ session_data.patient_email }}</span>
-                <form method="post" action="{% url 'patient_logout' %}" class="d-inline m-0">
-                    {% csrf_token %}
-                    <button type="submit" id="patientLogoutBtn" class="btn btn-outline-danger btn-sm">
-                        <i class="fa-solid fa-right-from-bracket me-1"></i> Logout
-                    </button>
-                </form>
-            </div>
-        </header>
+            <div class="offcanvas-body p-3 d-flex flex-column flex-grow-1 overflow-y-auto">
+                <ul class="nav nav-pills flex-column sidebar-nav gap-1 w-100">
+                    <li class="text-uppercase text-muted fw-semibold px-2 pt-1 pb-1" style="font-size: 0.68rem; letter-spacing: 0.6px;">
+                        Patient Menu
+                    </li>
+                    <li class="nav-item">
+                        <a href="{% url 'patient_dashboard' %}" class="nav-link {% if request.resolver_match.url_name == 'patient_dashboard' %}active{% endif %}">
+                            <i class="fa-solid fa-house-medical"></i>
+                            <span>Dashboard Overview</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="{% url 'patient_appointments' %}" class="nav-link {% if request.resolver_match.url_name == 'patient_appointments' %}active{% endif %}">
+                            <i class="fa-solid fa-calendar-check"></i>
+                            <span>Appointments</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="{% url 'patient_suggestions' %}" class="nav-link {% if request.resolver_match.url_name == 'patient_suggestions' %}active{% endif %}">
+                            <i class="fa-solid fa-lightbulb"></i>
+                            <span>Suggestions</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="{% url 'patient_services' %}" class="nav-link {% if request.resolver_match.url_name == 'patient_services' %}active{% endif %}">
+                            <i class="fa-solid fa-hand-holding-medical"></i>
+                            <span>Services</span>
+                        </a>
+                    </li>
 
-        <main class="content-area">
-            {% if messages %}
-                <div class="mb-3">
-                    {% for message in messages %}
-                        <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible fade show small py-2 px-3" role="alert">
-                            {{ message }}
-                            <button type="button" class="btn-close py-2" data-bs-dismiss="alert" aria-label="Close"></button>
-                        </div>
-                    {% endfor %}
+                    <li class="text-uppercase text-muted fw-semibold px-2 pt-3 pb-1" style="font-size: 0.68rem; letter-spacing: 0.6px;">
+                        Profile &amp; Care
+                    </li>
+                    <li class="nav-item">
+                        <a href="{% url 'patient_profile' %}" class="nav-link {% if request.resolver_match.url_name == 'patient_profile' %}active{% endif %}">
+                            <i class="fa-solid fa-id-card"></i>
+                            <span>My Profile</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="{% url 'patient_dashboard' %}#specialistsSection" class="nav-link">
+                            <i class="fa-solid fa-user-doctor"></i>
+                            <span>Hospital Specialists</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="{% url 'patient_dashboard' %}#departmentsSection" class="nav-link">
+                            <i class="fa-solid fa-building"></i>
+                            <span>Clinical Departments</span>
+                        </a>
+                    </li>
+
+                    <li class="text-uppercase text-muted fw-semibold px-2 pt-3 pb-1" style="font-size: 0.68rem; letter-spacing: 0.6px;">
+                        Account &amp; Security
+                    </li>
+                    <li class="nav-item">
+                        <a href="{% url 'forgot_password' %}" class="nav-link">
+                            <i class="fa-solid fa-key"></i>
+                            <span>Reset Password (OTP)</span>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+
+            <div class="p-3 border-top bg-white mt-auto">
+                <div class="d-flex align-items-center justify-content-between gap-2">
+                    <div class="overflow-hidden">
+                        <div class="fw-semibold text-truncate" style="font-size: 0.82rem;">{{ session_data.patient_name }}</div>
+                        <div class="text-muted text-truncate" style="font-size: 0.72rem;">Patient Account</div>
+                    </div>
+                    <span class="badge bg-success-subtle text-success border" style="font-size: 0.68rem;">Active</span>
                 </div>
-            {% endif %}
+            </div>
+        </aside>
 
-            {% block content %}{% endblock %}
-        </main>
+        <!-- Main Content Shell -->
+        <div class="flex-grow-1 d-flex flex-column min-w-0">
+            <!-- Bootstrap Top Navbar -->
+            <header class="navbar navbar-expand-lg bg-white border-bottom sticky-top px-3 px-lg-4 py-2" style="min-height: 64px;">
+                <div class="container-fluid px-0">
+                    <div class="d-flex align-items-center gap-2">
+                        <button class="btn btn-outline-secondary btn-sm d-lg-none"
+                                id="patientSidebarToggle"
+                                type="button"
+                                data-bs-toggle="offcanvas"
+                                data-bs-target="#patientSidebar"
+                                aria-controls="patientSidebar"
+                                aria-label="Toggle navigation">
+                            <i class="fa-solid fa-bars"></i>
+                        </button>
+                        <span class="navbar-brand mb-0 fs-6 fw-semibold text-dark">
+                            {% block page_title %}Patient Dashboard{% endblock %}
+                        </span>
+                    </div>
 
-        <footer class="footer d-flex justify-content-between align-items-center">
-            <span>&copy; {% now "Y" %} Clinic On - Patient Portal</span>
-            <span>Secure Session</span>
-        </footer>
+                    <ul class="nav nav-pills d-none d-xl-flex gap-1 ms-3 me-auto" aria-label="Patient Portal Navigation">
+                        <li class="nav-item">
+                            <a href="{% url 'patient_appointments' %}" class="nav-link py-1 px-3 small {% if request.resolver_match.url_name == 'patient_appointments' %}active bg-success-subtle text-success fw-semibold{% else %}text-secondary{% endif %}">
+                                <i class="fa-solid fa-calendar-check me-1"></i>Appointments
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a href="{% url 'patient_suggestions' %}" class="nav-link py-1 px-3 small {% if request.resolver_match.url_name == 'patient_suggestions' %}active bg-success-subtle text-success fw-semibold{% else %}text-secondary{% endif %}">
+                                <i class="fa-solid fa-lightbulb me-1"></i>Suggestions
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a href="{% url 'patient_services' %}" class="nav-link py-1 px-3 small {% if request.resolver_match.url_name == 'patient_services' %}active bg-success-subtle text-success fw-semibold{% else %}text-secondary{% endif %}">
+                                <i class="fa-solid fa-hand-holding-medical me-1"></i>Services
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a href="{% url 'patient_profile' %}" class="nav-link py-1 px-3 small {% if request.resolver_match.url_name == 'patient_profile' %}active bg-success-subtle text-success fw-semibold{% else %}text-secondary{% endif %}">
+                                <i class="fa-solid fa-id-card me-1"></i>Profile
+                            </a>
+                        </li>
+                    </ul>
+
+                    <div class="d-flex align-items-center gap-2 gap-sm-3 ms-auto">
+                        <span class="badge bg-success-subtle text-success border d-none d-sm-inline-flex align-items-center gap-1 py-1 px-2">
+                            <i class="fa-solid fa-shield-check"></i> Session Authenticated
+                        </span>
+                        <span class="text-muted small d-none d-md-inline text-truncate" style="max-width: 210px;">
+                            {{ session_data.patient_email }}
+                        </span>
+                        <form method="post" action="{% url 'patient_logout' %}" class="d-inline m-0">
+                            {% csrf_token %}
+                            <button type="submit" id="patientLogoutBtn" class="btn btn-outline-danger btn-sm">
+                                <i class="fa-solid fa-right-from-bracket me-1"></i> Logout
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Compact Responsive Quick Nav Strip for < XL Viewports -->
+            <div class="bg-white border-bottom px-3 py-2 d-xl-none">
+                <ul class="nav nav-pills flex-nowrap overflow-auto gap-2 pb-1">
+                    <li class="nav-item">
+                        <a href="{% url 'patient_dashboard' %}" class="nav-link py-1 px-2 small text-nowrap {% if request.resolver_match.url_name == 'patient_dashboard' %}active bg-success-subtle text-success fw-semibold{% else %}text-secondary{% endif %}">
+                            Dashboard
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="{% url 'patient_appointments' %}" class="nav-link py-1 px-2 small text-nowrap {% if request.resolver_match.url_name == 'patient_appointments' %}active bg-success-subtle text-success fw-semibold{% else %}text-secondary{% endif %}">
+                            Appointments
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="{% url 'patient_suggestions' %}" class="nav-link py-1 px-2 small text-nowrap {% if request.resolver_match.url_name == 'patient_suggestions' %}active bg-success-subtle text-success fw-semibold{% else %}text-secondary{% endif %}">
+                            Suggestions
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="{% url 'patient_services' %}" class="nav-link py-1 px-2 small text-nowrap {% if request.resolver_match.url_name == 'patient_services' %}active bg-success-subtle text-success fw-semibold{% else %}text-secondary{% endif %}">
+                            Services
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="{% url 'patient_profile' %}" class="nav-link py-1 px-2 small text-nowrap {% if request.resolver_match.url_name == 'patient_profile' %}active bg-success-subtle text-success fw-semibold{% else %}text-secondary{% endif %}">
+                            Profile
+                        </a>
+                    </li>
+                </ul>
+            </div>
+
+            <!-- Page Body -->
+            <main class="container-fluid p-3 p-md-4 flex-grow-1">
+                {% if messages %}
+                    <div class="mb-3">
+                        {% for message in messages %}
+                            <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible fade show small py-2 px-3 shadow-sm" role="alert">
+                                {{ message }}
+                                <button type="button" class="btn-close py-2" data-bs-dismiss="alert" aria-label="Close"></button>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+
+                {% block content %}{% endblock %}
+            </main>
+
+            <footer class="bg-white border-top px-3 px-lg-4 py-3 text-muted small d-flex justify-content-between align-items-center">
+                <span>&copy; {% now "Y" %} Clinic On - Patient Portal</span>
+                <span>Bootstrap 5 Layout &bull; Secure Session</span>
+            </footer>
+        </div>
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script>
-        const toggleBtn = document.getElementById('patientSidebarToggle');
-        const sidebar = document.getElementById('patientSidebar');
-        if (toggleBtn && sidebar) {
-            toggleBtn.addEventListener('click', () => {
-                sidebar.classList.toggle('show');
-            });
-        }
-    </script>
     {% block extra_js %}{% endblock %}
 </body>
 </html>

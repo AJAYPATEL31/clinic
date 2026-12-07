@@ -1152,6 +1152,41 @@ class ClinicOnProjectTests(TestCase):
         self.assertIn(reverse('forgot_password'), html)
         self.assertIn('id="patientLogoutBtn"', html)
 
+    def test_patient_portal_bootstrap_clean_layout(self):
+        """Bootstrap 5 clean layout classes and offcanvas/navbar components render on patient pages"""
+        patient_email = 'bootstrap.patient@example.com'
+        patient_user = CustomUser.objects.create_user(
+            email=patient_email,
+            password='BootPass@123',
+            first_name='Pooja',
+            role='Patient',
+            is_active=True
+        )
+        UserRegister.objects.create(
+            user=patient_user,
+            full_name='Pooja Verma',
+            email=patient_email,
+            contact_number='+91 98333 44556',
+            role='Patient',
+            department_name='General Outpatient',
+            is_active=True
+        )
+        self.client.post(reverse('patient_login'), {
+            'email': patient_email,
+            'password': 'BootPass@123',
+        })
+
+        for url_name in ('patient_dashboard', 'patient_profile', 'patient_appointments', 'patient_suggestions', 'patient_services'):
+            resp = self.client.get(reverse(url_name))
+            self.assertEqual(resp.status_code, 200)
+            html = resp.content.decode('utf-8')
+            self.assertIn('bootstrap@5.3.3/dist/css/bootstrap.min.css', html)
+            self.assertIn('offcanvas-lg offcanvas-start', html)
+            self.assertIn('navbar navbar-expand-lg', html)
+            self.assertIn('nav nav-pills', html)
+            self.assertIn('container-fluid', html)
+            self.assertIn('custom.css', html)
+
 
 
 
